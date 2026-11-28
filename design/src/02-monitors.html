@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.toolbar { display:flex; gap:8px; align-items:center; }
+.chip { height:30px; display:inline-flex; align-items:center; gap:7px; padding:0 10px; border:1px solid var(--line); border-radius:7px; color:var(--text-2); font-size:12.5px; background:var(--panel); }
+.chip.on { border-color:var(--line-2); background:var(--hover); color:var(--text); }
+.chip b { font-family:var(--mono); font-weight:500; font-size:11.5px; color:var(--muted); }
+td.ep { width:100%; }
+.ep-sub { font-size:11.5px; color:var(--faint); margin-top:3px; font-family:var(--mono); }
+.r { text-align:right; }
+td, th { padding-left:12px; padding-right:12px; }
+.card { overflow:hidden; }
+</style></head><body><div class="app" id="app"></div>
+<script>
+const rows = MONITORS.map((x, i) => {
+  const lat = x.p50 ? spark(series(40, x.seed, x.p50, x.p50 * .35, x.st === 'down' ? [[34, x.p50 * 4, 6]] : []), 80, 24, x.st === 'down' ? 'var(--down)' : x.slow ? 'var(--warn)' : 'var(--text-2)') : '<span class="faint">—</span>';
+  return `<tr class="${i === 2 ? 'sel' : ''}">
+  <td style="padding-right:0">${pillFor(x)}</td>
+  <td class="ep"><span class="method ${x.m}">${x.m}</span>&nbsp;&nbsp;${url(x.u)}<div class="ep-sub">every ${x.iv} · last check ${x.last}${x.code ? ` · <span style="color:${x.code >= 500 ? 'var(--down)' : 'var(--muted)'}">${x.code}</span>` : ''}</div></td>
+  <td><div style="width:180px">${bars(45, (() => { const b = x.bars, sh = a => (a || []).map(i => i - 45).filter(i => i >= 0); return { w: sh(b.w), d: sh(b.d), empty: b.empty ? 45 : 0 }; })(), 20)}</div></td>
+  <td class="mono num r" style="color:${x.st === 'down' ? 'var(--down)' : 'var(--text)'}">${x.up}${x.up !== '—' ? '%' : ''}</td>
+  <td>${lat}</td>
+  <td class="mono num r" style="color:${x.st === 'down' ? 'var(--down)' : x.slow ? 'var(--warn)' : 'var(--text)'}">${x.p50 ? x.p50.toLocaleString() + 'ms' : '—'}</td>
+  <td class="mono num r muted">${x.p95 ? (x.p95 >= 10000 ? 'timeout' : x.p95.toLocaleString() + 'ms') : '—'}</td>
+  <td style="color:var(--faint);padding-left:4px">${I.more}</td>
+</tr>`; }).join('');
+
+mount('monitors', `<span>Payments Platform</span><span class="sep">/</span><b>Monitors</b>`, `<button class="btn primary">${I.plus}New monitor</button>`, `
+<div class="content">
+  <div class="page-head"><div><h1>Monitors</h1><p>HTTP checks scheduled by the worker queue. Click a row for history, incidents and logs.</p></div></div>
+  <div class="toolbar">
+    <span class="chip on">All <b>10</b></span>
+    <span class="chip"><span class="dot up" style="box-shadow:none"></span>Up <b>7</b></span>
+    <span class="chip"><span class="dot down" style="box-shadow:none"></span>Down <b>1</b></span>
+    <span class="chip"><span class="dot idle" style="box-shadow:none"></span>Paused <b>1</b></span>
+    <span class="chip"><span class="dot idle" style="box-shadow:none;background:transparent;border:1.5px solid var(--idle)"></span>Pending <b>1</b></span>
+    <span style="flex:1"></span>
+    <span class="chip">${I.filter}Method: Any</span>
+    <span class="chip">Sort: Status</span>
+    <div class="seg" style="height:30px"><span>1h</span><span class="on">24h</span><span>7d</span></div>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Status</th><th>Endpoint</th><th>Last 45 checks</th><th class="r">Uptime 24h</th><th>Latency</th><th class="r">p50</th><th class="r">p95</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+  <div class="mono faint" style="font-size:11.5px;display:flex;gap:18px"><span>10 monitors · 3,412 checks in the last 24h</span><span style="margin-left:auto">Auto-refresh every 15s</span></div>
+</div>`);
+</script></body></html>

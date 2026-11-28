@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.banner { display:flex; align-items:center; gap:14px; padding:12px 14px 12px 16px; border:1px solid rgba(244,86,91,.28); background:linear-gradient(90deg, rgba(244,86,91,.09), rgba(244,86,91,.02) 60%); border-radius:10px; }
+.banner .ico { width:28px; height:28px; border-radius:7px; background:var(--down-dim); color:var(--down); display:grid; place-items:center; }
+.grid { display:grid; grid-template-columns: 1fr 360px; gap:20px; }
+.legend { display:flex; gap:14px; font-size:11.5px; color:var(--muted); }
+.legend i { display:inline-block; width:10px; height:2px; margin-right:6px; vertical-align:middle; }
+.feed { list-style:none; }
+.feed li { display:grid; grid-template-columns: 16px 1fr auto; gap:10px; padding:11px 16px; border-bottom:1px solid var(--line); align-items:start; }
+.feed li:last-child { border-bottom:0; }
+.feed .t { font-size:11px; color:var(--faint); font-family:var(--mono); white-space:nowrap; }
+.feed .s { font-size:12.5px; }
+.feed .s .url { font-size:11.5px; }
+.stack { display:flex; height:8px; border-radius:4px; overflow:hidden; gap:2px; margin:6px 0 14px; }
+.brk { display:grid; grid-template-columns: 1fr auto auto; gap:8px 12px; font-size:12.5px; align-items:center; }
+.mini td { padding:10px 16px; }
+</style></head><body>
+<div class="app" id="app"></div>
+<script>
+const right = `<button class="btn primary">${I.plus}New monitor</button>`;
+const shellHtml = shell('overview', `<b>Overview</b>`, right);
+const [aside, topBar] = [shellHtml.split('</aside>')[0] + '</aside>', shellHtml.split('</aside>')[1]];
+
+const p50 = series(96, 4, 168, 34, [[58, 380, 5], [59, 520, 4]]);
+const p95 = p50.map((v, i) => v * 1.9 + (i % 7) * 6);
+const chart = lineChart({ w: 778, h: 250, yMax: 1600, lines: [
+  { data: p95, color: 'var(--faint)', width: 1.2, dash: '3 3' },
+  { data: p50, color: 'var(--text)', fill: '#E7E9EC' },
+], bands: [[56, 62]], xLabels: [[0,'00:00'],[16,'04:00'],[32,'08:00'],[48,'12:00'],[64,'16:00'],[80,'20:00'],[95,'now']],
+  markers: [{ i: 59, v: p50[59], label: `<text x="10" y="17" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">14:45 · p50</text><text x="10" y="34" fill="var(--text)" font-size="13" font-family="var(--mono)">${Math.round(p50[59])}ms</text><text x="70" y="34" fill="var(--down)" font-size="10.5" font-family="var(--mono)">+212%</text>` }] });
+
+const rows = MONITORS.slice(0, 6).map(x => `<tr>
+  <td style="width:20px;padding-right:0"><span class="dot ${x.st}"></span></td>
+  <td><span class="method ${x.m}">${x.m}</span>&nbsp;&nbsp;${url(x.u)}</td>
+  <td style="width:300px">${bars(60, (() => { const b = x.bars; const sh = (a)=> (a||[]).map(i=>i-30).filter(i=>i>=0); return { w: sh(b.w), d: sh(b.d), empty: b.empty ? 60 : 0 }; })(), 18)}</td>
+  <td class="mono num" style="text-align:right;color:${x.st==='down'?'var(--down)':'var(--text-2)'}">${x.up}%</td>
+  <td class="mono num" style="text-align:right;color:${x.slow?'var(--warn)':x.st==='down'?'var(--down)':'var(--text-2)'}">${x.p50 ? x.p50 + 'ms' : '—'}</td>
+</tr>`).join('');
+
+document.getElementById('app').innerHTML = aside + `<main class="main">${topBar}
+<div class="content">
+  <div class="page-head">
+    <div><h1>Overview</h1><p>10 monitors across 6 hosts · checks running every 30s–10m</p></div>
+    <div class="actions"><div class="seg"><span>1h</span><span class="on">24h</span><span>7d</span><span>30d</span></div></div>
+  </div>
+
+  <div class="banner">
+    <div class="ico">${I.incidents}</div>
+    <div>
+      <div style="font-weight:500">GET /v1/orders is down <span class="muted" style="font-weight:400">— HTTP 503 Service Unavailable on 10 consecutive checks</span></div>
+      <div class="mono" style="font-size:11.5px;color:var(--muted);margin-top:2px">Ongoing for 9m 42s · started 14:41:08 · notified #oncall-payments, jordan@acme.dev</div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px"><button class="btn sm">Acknowledge</button><button class="btn sm primary">View incident</button></div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="k"><span class="dot up" style="box-shadow:none"></span>Operational</div><div class="v">7<small>/ 9 active</small></div><div class="d flat">1 down · 1 paused · 1 pending</div></div>
+    <div class="stat"><div class="k">Uptime · 24h</div><div class="v">99.86<small>%</small></div><div class="d bad">−0.11% vs previous day</div></div>
+    <div class="stat"><div class="k">Response time · p50</div><div class="v">186<small>ms</small></div><div class="d good">−8ms vs previous day</div></div>
+    <div class="stat"><div class="k">Incidents · 24h</div><div class="v">3<small>2 open</small></div><div class="d flat">MTTR 14m 20s</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-h"><h3>Response time</h3><span class="muted" style="font-size:12px">all monitors</span>
+        <div class="r legend"><span><i style="background:var(--text)"></i>p50</span><span><i style="background:var(--faint)"></i>p95</span><span><i style="background:var(--down);height:8px;width:8px;opacity:.5;border-radius:2px"></i>incident</span></div></div>
+      <div style="padding:14px 8px 8px 0">${chart}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Recent events</h3><div class="r"><button class="btn ghost sm">View all</button></div></div>
+      <ul class="feed">
+        <li><span class="dot down" style="margin-top:6px"></span><div class="s">Went down · <span class="mono" style="color:var(--down)">503</span><br>${url('api.acme.dev/v1/orders')}</div><span class="t">14:41</span></li>
+        <li><span class="dot warn" style="margin-top:6px"></span><div class="s">Slow response · <span class="mono" style="color:var(--warn)">1,410ms</span><br>${url('inventory.acme.dev/items/sync')}</div><span class="t">14:30</span></li>
+        <li><span class="dot up" style="margin-top:6px"></span><div class="s">Recovered after 6m 12s<br>${url('api.acme.dev/v1/checkout/session')}</div><span class="t">11:02</span></li>
+        <li><span class="dot idle" style="margin-top:6px"></span><div class="s">Paused by jordan@acme.dev<br>${url('hooks.acme.dev/stripe/webhook')}</div><span class="t">Mon</span></li>
+        <li><span class="dot idle" style="margin-top:6px"></span><div class="s">Monitor created<br>${url('search.acme.dev/v2/query')}</div><span class="t">Mon</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card mini">
+    <div class="card-h"><h3>Monitors</h3><span class="muted" style="font-size:12px">last 60 checks</span><div class="r"><button class="btn ghost sm">All monitors ${I.chevr}</button></div></div>
+    <table>
+      <thead><tr><th></th><th>Endpoint</th><th>History</th><th style="text-align:right">Uptime</th><th style="text-align:right">p50</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+</div></main>`;
+</script></body></html>

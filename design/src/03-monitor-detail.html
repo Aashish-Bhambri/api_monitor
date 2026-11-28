@@ -1,0 +1,84 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.hero { display:flex; align-items:flex-start; gap:16px; }
+.hero h1 { font-family:var(--mono); font-size:19px; font-weight:500; letter-spacing:-.01em; display:flex; align-items:center; gap:12px; }
+.hero h1 .host { color:var(--muted); }
+.meta { display:flex; gap:18px; margin-top:10px; color:var(--muted); font-size:12px; }
+.meta span { display:flex; align-items:center; gap:6px; }
+.meta svg { width:14px; height:14px; }
+.tabs { display:flex; gap:22px; border-bottom:1px solid var(--line); margin-top:-4px; }
+.tabs span { padding:10px 0; color:var(--muted); font-size:13px; }
+.tabs span.on { color:var(--text); box-shadow: inset 0 -1.5px 0 var(--text); }
+.tabs b { font-family:var(--mono); font-size:11px; font-weight:500; color:var(--down); margin-left:4px; }
+.g2 { display:grid; grid-template-columns: 1fr 340px; gap:20px; }
+.codes { display:flex; flex-direction:column; gap:12px; }
+.code-row { display:grid; grid-template-columns: 46px 1fr 52px; gap:10px; align-items:center; font-size:12px; }
+.track { height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+.track i { display:block; height:100%; border-radius:3px; }
+.kv { display:grid; grid-template-columns: 110px 1fr; gap:10px 12px; font-size:12.5px; }
+.kv dt { color:var(--muted); }
+.kv dd { font-family:var(--mono); font-size:12px; }
+.checks td { padding:9px 16px; font-size:12.5px; }
+</style></head><body><div class="app" id="app"></div>
+<script>
+const d = series(120, 9, 210, 50, [[88, 900, 6], [95, 2600, 4], [104, 3200, 3], [112, 3000, 9]]);
+const chart = lineChart({ w: 788, h: 300, yMax: 4000, lines: [{ data: d, color: 'var(--text)', fill: '#E7E9EC' }],
+  bands: [[100, 119]], xLabels: [[0,'12:50'],[24,'13:14'],[48,'13:38'],[72,'14:02'],[96,'14:26'],[119,'14:50']] });
+const checks = [
+  ['14:50:41', 'TIMEOUT', null, '10,000', 'd'], ['14:49:41', 'HTTP_ERROR', 503, '2,914', 'd'], ['14:48:41', 'HTTP_ERROR', 503, '3,102', 'd'],
+  ['14:47:41', 'HTTP_ERROR', 503, '2,877', 'd'], ['14:41:08', 'HTTP_ERROR', 503, '3,206', 'd'], ['14:40:08', 'SUCCESS', 200, '1,284', 'w'], ['14:39:08', 'SUCCESS', 200, '231', 'u'],
+].map(([t, r, c, ms, s]) => `<tr><td class="mono muted">${t}</td><td><span class="pill ${s === 'd' ? 'down' : s === 'w' ? 'warn' : 'up'}">${r}</span></td><td class="mono" style="color:${c >= 500 ? 'var(--down)' : c ? 'var(--text)' : 'var(--faint)'}">${c ?? '—'}</td><td class="mono num" style="text-align:right;color:${s === 'w' ? 'var(--warn)' : 'var(--text)'}">${ms}ms</td></tr>`).join('');
+
+mount('monitors', `<span>Monitors</span><span class="sep">/</span><b class="mono" style="font-size:12.5px">/v1/orders</b>`, '', `
+<div class="content">
+  <div class="hero">
+    <div>
+      <h1><span class="method GET" style="font-size:11px">GET</span><span><span class="host">api.acme.dev</span>/v1/orders?limit=20</span>${I.ext.replace('width="16"','width="15" style="color:var(--faint)"')}</h1>
+      <div class="meta">
+        <span class="pill down"><span class="dot down" style="box-shadow:none;width:6px;height:6px"></span>DOWN · 9m 42s</span>
+        <span>${I.clock}Every 60s</span><span>${I.refresh}Last check 12s ago</span><span>${I.globe}Timeout 10s</span><span>${I.folder}Payments Platform</span>
+      </div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <button class="btn">${I.bolt}Run check now</button><button class="btn">${I.pause}Pause</button><button class="btn">Edit</button><button class="btn" style="padding:0 8px">${I.more}</button>
+    </div>
+  </div>
+
+  <div class="tabs"><span class="on">Overview</span><span>Incidents<b>1</b></span><span>Logs</span><span>Settings</span></div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="k">Uptime · 24h</div><div class="v" style="color:var(--down)">97.42<small>%</small></div><div class="d flat">37 failed of 1,436 checks</div></div>
+    <div class="stat"><div class="k">Response · p50</div><div class="v">231<small>ms</small></div><div class="d bad">+1,609ms last 10m</div></div>
+    <div class="stat"><div class="k">Response · p95</div><div class="v">3.1<small>s</small></div><div class="d bad">10s timeout hit once</div></div>
+    <div class="stat"><div class="k">Incidents · 30d</div><div class="v">4<small>avg 11m</small></div><div class="d flat">longest 31m · Nov 19</div></div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-h"><h3>Response time</h3><span class="muted" style="font-size:12px">per check · last 2h</span><div class="r"><div class="seg" style="height:28px"><span class="on">2h</span><span>24h</span><span>7d</span></div></div></div>
+      <div style="padding:14px 8px 6px 0">${chart}</div>
+      <div style="padding:2px 16px 16px">${bars(120, { w: [88, 89, 95, 96], d: Array.from({length:20},(_, i)=>100+i) }, 14)}
+        <div class="mono faint" style="display:flex;justify-content:space-between;font-size:10.5px;margin-top:6px"><span>120 checks</span><span style="color:var(--down)">● 20 failed</span></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="card"><div class="card-h"><h3>Status codes</h3><span class="muted" style="font-size:12px;margin-left:auto">24h</span></div>
+        <div class="card-b codes">
+          <div class="code-row"><span class="pill up">200</span><div class="track"><i style="width:96.6%;background:var(--up)"></i></div><span class="mono num r" style="text-align:right">1,399</span></div>
+          <div class="code-row"><span class="pill down">503</span><div class="track"><i style="width:14%;background:var(--down)"></i></div><span class="mono num" style="text-align:right">31</span></div>
+          <div class="code-row"><span class="pill down">504</span><div class="track"><i style="width:3%;background:var(--down)"></i></div><span class="mono num" style="text-align:right">5</span></div>
+          <div class="code-row"><span class="pill idle">—</span><div class="track"><i style="width:1%;background:var(--idle)"></i></div><span class="mono num" style="text-align:right">1</span></div>
+        </div></div>
+      <div class="card"><div class="card-h"><h3>Configuration</h3></div>
+        <dl class="card-b kv">
+          <dt>Method</dt><dd>GET</dd><dt>Interval</dt><dd>60 seconds</dd><dt>Expected</dt><dd>2xx within 10s</dd>
+          <dt>Alerts</dt><dd>#oncall-payments, 1 email</dd><dt>Created</dt><dd>Oct 02, 2026</dd><dt>Monitor ID</dt><dd class="muted">cm3k9…x2fq ${I.copy.replace('width="16" height="16"','width="12" height="12" style="display:inline;vertical-align:-1px"')}</dd>
+        </dl></div>
+    </div>
+  </div>
+
+  <div class="card checks">
+    <div class="card-h"><h3>Recent checks</h3><div class="r"><button class="btn ghost sm">Open logs ${I.chevr}</button></div></div>
+    <table><thead><tr><th>Checked at</th><th>Result</th><th>Status</th><th style="text-align:right">Response time</th></tr></thead><tbody>${checks}</tbody></table>
+  </div>
+</div>`);
+</script></body></html>

@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.wrap { display:grid; grid-template-columns: 1fr 420px; height: calc(900px - 52px); }
+.list { border-right:1px solid var(--line); display:flex; flex-direction:column; min-width:0; }
+.bar { display:flex; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); align-items:center; }
+.q { flex:1; font-family:var(--mono); font-size:12px; }
+.q b { color:var(--info); font-weight:400; }
+.log { display:grid; grid-template-columns: 150px 108px 62px 1fr 74px; gap:14px; padding:7px 16px; font-family:var(--mono); font-size:12px; border-bottom:1px solid rgba(29,33,38,.6); align-items:center; }
+.log.h { color:var(--faint); font-family:var(--sans); font-size:11.5px; padding:9px 16px; border-bottom:1px solid var(--line); }
+.log .ts { color:var(--faint); }
+.log .ms { text-align:right; color:var(--text-2); }
+.log .res { font-size:11px; font-weight:500; }
+.log.sel { background:var(--hover); box-shadow: inset 2px 0 0 var(--text); }
+.log .u { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-2); }
+.detail { padding:18px; display:flex; flex-direction:column; gap:16px; overflow:hidden; }
+.json { font-family:var(--mono); font-size:11.5px; line-height:1.65; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; color:var(--text-2); white-space:pre; }
+.json .k { color:#9DB7FF; } .json .s { color:#B7D9A8; } .json .n { color:#E7C07A; } .json .e { color:var(--down); }
+.hist { display:flex; align-items:flex-end; gap:2px; height:34px; padding:0 16px 10px; border-bottom:1px solid var(--line); }
+.hist i { flex:1; background:var(--line-2); border-radius:1px; }
+.hist i.e { background:var(--down); opacity:.8; }
+</style></head><body><div class="app" id="app"></div>
+<script>
+const r = rng(5);
+const eps = [['GET','api.acme.dev/v1/health',112],['POST','api.acme.dev/v1/checkout/session',284],['GET','cdn.acme.dev/assets/manifest.json',38],['HEAD','status.acme.dev',47],['GET','auth.acme.dev/.well-known/openid-configuration',64],['PUT','inventory.acme.dev/items/sync',640]];
+let rows = '', t = 50 * 60 + 41;
+const fmt = (s) => `2026-11-28 14:${String(Math.floor(s / 60) % 60).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
+const res = { SUCCESS: 'var(--up)', TIMEOUT: 'var(--down)', HTTP_ERROR: 'var(--down)', SLOW: 'var(--warn)' };
+for (let i = 0; i < 26; i++) {
+  let m, u, ms, code, out;
+  if (i % 5 === 1) { m = 'GET'; u = 'api.acme.dev/v1/orders?limit=20'; code = i === 1 ? '—' : 503; out = i === 1 ? 'TIMEOUT' : 'HTTP_ERROR'; ms = i === 1 ? 10000 : 2800 + Math.round(r() * 400); }
+  else { [m, u, ms] = eps[Math.floor(r() * eps.length)]; ms = Math.round(ms * (0.8 + r() * 0.5)); code = m === 'POST' ? 201 : 200; out = 'SUCCESS'; }
+  rows += `<div class="log ${i === 1 ? 'sel' : ''}"><span class="ts">${fmt(t)}</span><span class="res" style="color:${res[out]}">${out}</span><span style="color:${code >= 500 || code === '—' ? 'var(--down)' : 'var(--text-2)'}">${code}</span><span class="u"><span class="method ${m}" style="min-width:46px;font-size:10px;padding:1px 4px">${m}</span>&nbsp; ${u}</span><span class="ms">${ms.toLocaleString()}ms</span></div>`;
+  t -= 4 + Math.floor(r() * 18);
+}
+let hist = ''; const hr = rng(8);
+for (let i = 0; i < 72; i++) { const v = 30 + hr() * 50; hist += `<i class="${i > 62 ? 'e' : ''}" style="height:${i > 62 ? 40 + hr() * 50 : v}%"></i>`; }
+
+mount('logs', `<span>Payments Platform</span><span class="sep">/</span><b>Logs</b>`, `<span class="mono" style="font-size:11.5px;color:var(--up);display:flex;align-items:center;gap:7px"><span class="dot up"></span>Live</span>`, `
+<div class="wrap">
+  <div class="list">
+    <div class="bar">
+      <div class="input q">${I.search}<span><b>result:</b>!SUCCESS <b>host:</b>api.acme.dev</span></div>
+      <span class="btn">${I.filter}Monitor: All</span><div class="seg"><span>15m</span><span class="on">1h</span><span>24h</span></div>
+    </div>
+    <div class="hist">${hist}</div>
+    <div class="log h"><span>Timestamp</span><span>Result</span><span>Status</span><span>Request</span><span style="text-align:right">Duration</span></div>
+    ${rows}
+  </div>
+  <div class="detail">
+    <div style="display:flex;align-items:center;gap:10px"><span class="pill down">TIMEOUT</span><span class="mono faint" style="font-size:11.5px">log_cm3pq8…71d</span><span style="margin-left:auto;color:var(--faint)">${I.x}</span></div>
+    <div><div style="font-size:15px;font-weight:500"><span class="method GET">GET</span>&nbsp; ${url('api.acme.dev/v1/orders?limit=20')}</div>
+      <div class="mono muted" style="font-size:11.5px;margin-top:6px">2026-11-28 14:50:41.204 UTC · worker monitor-queue#3</div></div>
+    <div><div class="label">Error</div><div class="json"><span class="e">AxiosError: timeout of 10000ms exceeded</span>
+    at RedirectableRequest.handleRequestTimeout
+    code: <span class="s">"ECONNABORTED"</span></div></div>
+    <div><div class="label">Request details</div><div class="json">{
+  <span class="k">"method"</span>: <span class="s">"GET"</span>,
+  <span class="k">"url"</span>: <span class="s">"https://api.acme.dev/v1/orders?limit=20"</span>,
+  <span class="k">"timeout"</span>: <span class="n">10000</span>,
+  <span class="k">"headers"</span>: {
+    <span class="k">"user-agent"</span>: <span class="s">"api-monitor/1.0"</span>,
+    <span class="k">"accept"</span>: <span class="s">"application/json"</span>
+  }
+}</div></div>
+    <div><div class="label">Execution result</div><div class="json">{
+  <span class="k">"success"</span>: <span class="n">false</span>,
+  <span class="k">"statusCode"</span>: <span class="n">null</span>,
+  <span class="k">"responseTime"</span>: <span class="n">10004</span>
+}</div></div>
+    <div style="display:flex;gap:8px"><button class="btn sm">${I.copy}Copy as cURL</button><button class="btn sm">${I.incidents}View incident</button></div>
+  </div>
+</div>`);
+</script></body></html>

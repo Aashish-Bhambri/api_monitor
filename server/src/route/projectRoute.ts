@@ -7,6 +7,12 @@ import {
     getProjects,
     updateProject
 } from "../controller/projectController.js";
+import {
+    createAlertChannel,
+    deleteAlertChannel,
+    getAlertChannels,
+    updateAlertChannel,
+} from "../controller/alertChannelController.js";
 
 const router = Router();
 
@@ -18,5 +24,11 @@ router.get("/:id", getProjectById);
 router.put("/:id", updateProject);
 router.patch("/:id", updateProject);
 router.delete("/:id", deleteProject);
+
+// Alert channels (Email / Slack) scoped to a project
+router.get("/:projectId/alert-channels", getAlertChannels);
+router.post("/:projectId/alert-channels", createAlertChannel);
+router.patch("/:projectId/alert-channels/:channelId", updateAlertChannel);
+router.delete("/:projectId/alert-channels/:channelId", deleteAlertChannel);
 
 export default router;

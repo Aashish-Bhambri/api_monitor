@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.g { display:grid; grid-template-columns: 1fr 380px; gap:20px; align-items:start; }
+.chan { display:grid; grid-template-columns: 36px 1fr auto auto; gap:14px; align-items:center; padding:16px; border-bottom:1px solid var(--line); }
+.chan:last-child { border-bottom:0; }
+.chan .ic { width:36px; height:36px; border-radius:8px; border:1px solid var(--line-2); display:grid; place-items:center; color:var(--text-2); background:var(--panel-2); }
+.chan .n { font-weight:500; }
+.chan .d { font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-top:3px; }
+.rules { display:flex; gap:6px; }
+.toggle { width:30px; height:18px; border-radius:9px; background:var(--text); position:relative; flex:none; }
+.toggle::after { content:''; position:absolute; right:2px; top:2px; width:14px; height:14px; border-radius:50%; background:var(--bg); }
+.toggle.off { background:var(--line-2); } .toggle.off::after { left:2px; right:auto; background:var(--muted); }
+.pref { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+.pref:last-child { border-bottom:0; }
+.pref .t { font-size:13px; } .pref .s { font-size:12px; color:var(--muted); margin-top:2px; }
+.preview { border:1px solid var(--line); border-radius:8px; background:var(--bg); padding:12px; display:grid; grid-template-columns: 4px 1fr; gap:12px; }
+.preview .stripe { background:var(--down); border-radius:2px; }
+.sw { display:flex; gap:6px; } .sw span { height:28px; padding:0 10px; border:1px solid var(--line-2); border-radius:6px; display:grid; place-items:center; font-size:12px; font-family:var(--mono); color:var(--muted); } .sw span.on { color:var(--text); border-color:var(--text); }
+</style></head><body><div class="app" id="app"></div>
+<script>
+mount('alerts', `<span>Payments Platform</span><span class="sep">/</span><b>Alert channels</b>`, '', `
+<div class="content">
+  <div class="page-head"><div><h1>Alert channels</h1><p>Where incidents for <span style="color:var(--text)">Payments Platform</span> are sent. Applies to every monitor in this project.</p></div>
+    <div class="actions"><button class="btn">${I.mail}Add email</button><button class="btn primary">${I.hash}Connect Slack</button></div></div>
+  <div class="g">
+    <div class="card">
+      <div class="chan"><div class="ic">${I.hash}</div><div><div class="n">#oncall-payments</div><div class="d">hooks.slack.com/services/T04…/B07…/••••••••</div></div>
+        <div class="rules"><span class="pill down">DOWN</span><span class="pill up">RECOVERY</span></div><span class="toggle"></span></div>
+      <div class="chan"><div class="ic">${I.mail}</div><div><div class="n">jordan@acme.dev</div><div class="d">Email · verified Oct 02</div></div>
+        <div class="rules"><span class="pill down">DOWN</span><span class="pill up">RECOVERY</span><span class="pill warn">DAILY DIGEST</span></div><span class="toggle"></span></div>
+      <div class="chan" style="opacity:.6"><div class="ic">${I.mail}</div><div><div class="n">payments-team@acme.dev</div><div class="d">Email · disabled by jordan · Nov 20</div></div>
+        <div class="rules"><span class="pill down">DOWN</span></div><span class="toggle off"></span></div>
+      <div class="chan" style="border-top:1px dashed var(--line-2)"><div class="ic" style="border-style:dashed;background:transparent;color:var(--faint)">${I.plus}</div><div><div class="n muted">Add a channel</div><div class="d">Email address or Slack incoming webhook</div></div><span></span><span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>#oncall-payments</h3><span class="tag">Slack</span><div class="r"><button class="btn sm">Send test</button></div></div>
+      <div class="card-b" style="padding-top:4px">
+        <div class="pref"><div style="flex:1"><div class="t">Monitor goes down</div><div class="s">First failed check opens an incident</div></div><span class="toggle"></span></div>
+        <div class="pref"><div style="flex:1"><div class="t">Monitor recovers</div><div class="s">Includes total downtime</div></div><span class="toggle"></span></div>
+        <div class="pref"><div style="flex:1"><div class="t">Slow responses</div><div class="s">Above threshold for consecutive checks</div></div><span class="toggle off"></span></div>
+        <div class="pref" style="display:block"><div class="t" style="margin-bottom:8px">Alert after</div><div class="sw"><span class="on">1 failure</span><span>2</span><span>3</span><span>5</span></div></div>
+        <div class="label" style="margin-top:16px">Preview</div>
+        <div class="preview"><div class="stripe"></div><div style="font-size:12.5px"><b style="font-weight:600">🔴 GET /v1/orders is DOWN</b><div class="mono muted" style="font-size:11.5px;margin-top:4px">api.acme.dev · HTTP 503 · 14:41 UTC</div><div style="margin-top:8px;color:var(--info);font-size:12px">View incident →</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>`);
+</script></body></html>

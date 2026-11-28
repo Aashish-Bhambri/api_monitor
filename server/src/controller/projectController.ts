@@ -2,6 +2,7 @@
 import type { Response } from "express";
 import { prisma } from "../db/db.js";
 import type { AuthRequest } from "../middleware/authMiddleware.js";
+import { removeMonitorSchedule } from "../queues/monitorScheduler.js";
 
 export const createProject = async (req: AuthRequest, res: Response) => {
     try {
@@ -217,9 +218,21 @@ export const deleteProject = async (req: AuthRequest, res: Response) => {
             });
         }
 
+        const monitors = await prisma.monitor.findMany({
+            where: { projectId: id },
+            select: { id: true },
+        });
+
         await prisma.project.delete({
             where: { id },
         });
+
+        // Monitors are cascade-deleted with the project; stop their repeat jobs too
+        for (const m of monitors) {
+            removeMonitorSchedule(m.id).catch((err) => {
+                console.warn("Could not remove BullMQ schedule on project delete:", err);
+            });
+        }
 
         return res.status(200).json({
             success: true,

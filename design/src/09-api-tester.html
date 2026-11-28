@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.req { display:grid; grid-template-columns: 110px 1fr auto; border:1px solid var(--line-2); border-radius:9px; background:var(--bg); height:44px; overflow:hidden; }
+.req .m { display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-right:1px solid var(--line-2); font-family:var(--mono); font-weight:600; font-size:12.5px; color:#9DB7FF; }
+.req .u { display:flex; align-items:center; padding:0 14px; font-family:var(--mono); font-size:13.5px; }
+.req .go { margin:5px; }
+.panes { display:grid; grid-template-columns: 1fr 1fr; gap:20px; }
+.tabs2 { display:flex; gap:18px; padding:0 16px; border-bottom:1px solid var(--line); }
+.tabs2 span { padding:11px 0; color:var(--muted); font-size:12.5px; }
+.tabs2 span.on { color:var(--text); box-shadow: inset 0 -1.5px 0 var(--text); }
+.tabs2 b { font-weight:400; font-family:var(--mono); color:var(--faint); font-size:11px; margin-left:3px; }
+.hdr { display:grid; grid-template-columns: 18px 1fr 1.4fr; gap:10px; padding:9px 16px; border-bottom:1px solid var(--line); font-family:var(--mono); font-size:12px; align-items:center; }
+.cb { width:14px; height:14px; border-radius:4px; background:var(--text); display:grid; place-items:center; }
+.code { font-family:var(--mono); font-size:12px; line-height:1.7; padding:14px 0; white-space:pre; color:var(--text-2); counter-reset: ln; }
+.code div { padding:0 16px 0 0; } .code div::before { counter-increment: ln; content: counter(ln); display:inline-block; width:38px; text-align:right; margin-right:16px; color:var(--faint); }
+.k { color:#9DB7FF; } .s { color:#B7D9A8; } .n { color:#E7C07A; } .b { color:#D7A6F5; }
+.timing { display:grid; grid-template-columns: 90px 1fr 60px; gap:10px; align-items:center; font-size:12px; padding:6px 16px; }
+.timing .tr { height:8px; position:relative; } .timing .tr i { position:absolute; height:100%; border-radius:2px; }
+</style></head><body><div class="app" id="app"></div>
+<script>
+const head = (k, v, on = true) => `<div class="hdr"><span class="cb" style="${on ? '' : 'background:transparent;border:1px solid var(--line-2)'}">${on ? I.check.replace('width="16" height="16"', 'width="10" height="10"').replace('stroke-width="1.7"','stroke-width="3" style="color:#0A0B0D"') : ''}</span><span class="${on ? '' : 'faint'}">${k}</span><span class="${on ? 'muted' : 'faint'}">${v}</span></div>`;
+mount('test', `<b>API tester</b>`, '', `
+<div class="content">
+  <div class="page-head"><div><h1>API tester</h1><p>Send a one-off request with the same runner the monitors use. Nothing is saved until you turn it into a monitor.</p></div>
+    <div class="actions"><button class="btn">${I.clock}History</button></div></div>
+  <div class="req"><div class="m">POST <span style="color:var(--faint)">${I.chev}</span></div><div class="u"><span class="muted">https://api.acme.dev</span>/v1/checkout/session</div><button class="btn primary go">${I.play}Send <span class="kbd" style="border-color:rgba(0,0,0,.2);color:#444">Ctrl ↵</span></button></div>
+  <div class="panes">
+    <div class="card">
+      <div class="tabs2"><span>Params</span><span class="on">Headers<b>3</b></span><span>Body<b>json</b></span><span>Auth</span></div>
+      ${head('Content-Type', 'application/json')}${head('Authorization', 'Bearer ••••••••••••3f9a')}${head('Idempotency-Key', 'mon-test-7c1d')}${head('X-Debug', 'true', false)}
+      <div class="hdr"><span></span><span class="faint">Header</span><span class="faint">Value</span></div>
+      <div style="padding:16px;border-top:1px solid var(--line);margin-top:24px">
+        <div class="label">Body</div>
+        <div class="code" style="padding:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:7px"><div>{</div><div>  <span class="k">"amount"</span>: <span class="n">4200</span>,</div><div>  <span class="k">"currency"</span>: <span class="s">"usd"</span>,</div><div>  <span class="k">"customer"</span>: <span class="s">"cus_test_9Qx2"</span></div><div>}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><span class="pill up">201 Created</span><span class="mono" style="font-size:12px">284ms</span><span class="mono muted" style="font-size:12px">· 1.3 KB</span>
+        <div class="r"><button class="btn sm">${I.plus}Save as monitor</button></div></div>
+      <div class="tabs2"><span class="on">Body</span><span>Headers<b>9</b></span><span>Timing</span></div>
+      <div class="code"><div>{</div><div>  <span class="k">"id"</span>: <span class="s">"cs_test_a1Kq92Lm"</span>,</div><div>  <span class="k">"object"</span>: <span class="s">"checkout.session"</span>,</div><div>  <span class="k">"amount_total"</span>: <span class="n">4200</span>,</div><div>  <span class="k">"currency"</span>: <span class="s">"usd"</span>,</div><div>  <span class="k">"status"</span>: <span class="s">"open"</span>,</div><div>  <span class="k">"livemode"</span>: <span class="b">false</span>,</div><div>  <span class="k">"expires_at"</span>: <span class="n">1795974600</span>,</div><div>  <span class="k">"url"</span>: <span class="s">"https://pay.acme.dev/c/cs_test_a1Kq92Lm"</span></div><div>}</div></div>
+      <div style="border-top:1px solid var(--line);padding:10px 0">
+        <div class="timing"><span class="muted">DNS</span><div class="tr"><i style="left:0;width:4%;background:var(--idle)"></i></div><span class="mono num" style="text-align:right">11ms</span></div>
+        <div class="timing"><span class="muted">TLS</span><div class="tr"><i style="left:4%;width:14%;background:var(--info)"></i></div><span class="mono num" style="text-align:right">39ms</span></div>
+        <div class="timing"><span class="muted">Server</span><div class="tr"><i style="left:18%;width:72%;background:var(--text)"></i></div><span class="mono num" style="text-align:right">205ms</span></div>
+        <div class="timing"><span class="muted">Download</span><div class="tr"><i style="left:90%;width:10%;background:var(--up)"></i></div><span class="mono num" style="text-align:right">29ms</span></div>
+      </div>
+    </div>
+  </div>
+</div>`);
+</script></body></html>

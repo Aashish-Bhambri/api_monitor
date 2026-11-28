@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+/*
+ * Design tokens — the single source of truth for color & type.
+ * Matches the mockups in /design (see design/src/base.css).
+ *
+ * Tailwind v4 turns every `--color-*` below into utilities:
+ *   bg-canvas, bg-surface, border-line, text-fg, text-muted, bg-up, text-down …
+ * Opacity modifiers work on any of them:  bg-down/12  border-up/25
+ *
+ * Rule of thumb: neutrals for structure, color ONLY for state.
+ *
+ * `static` = always output every variable, even if no class uses it yet,
+ * so var(--color-warn) works in inline styles / SVG charts too.
+ */
+@theme static {
+  /* ---- Neutrals: surfaces (darkest → lightest) ---- */
+  --color-canvas: #0a0b0d;     /* page background */
+  --color-surface: #101215;    /* cards, sidebar items, inputs on cards */
+  --color-surface-2: #14171b;  /* buttons, raised elements, popovers */
+  --color-hover: #181b20;      /* hover + selected rows, active nav */
+
+  /* ---- Neutrals: lines ---- */
+  --color-line: #1d2126;        /* default 1px borders, table rows */
+  --color-line-strong: #272c33; /* input borders, button borders, inactive tracks */
+
+  /* ---- Neutrals: text (brightest → dimmest) ---- */
+  --color-fg: #e7e9ec;     /* primary text, primary button bg */
+  --color-fg-2: #b4bac2;   /* secondary text, nav items */
+  --color-muted: #858c96;  /* descriptions, labels, hostnames */
+  --color-faint: #565d67;  /* table headers, timestamps, placeholders */
+
+  /* ---- State colors (never use these decoratively) ---- */
+  --color-up: #34d399;     /* MonitorStatus.UP, success, RESOLVED */
+  --color-down: #f4565b;   /* MonitorStatus.DOWN, errors, ONGOING incidents */
+  --color-warn: #f2a93b;   /* slow responses, acknowledged */
+  --color-idle: #6b7380;   /* PAUSED, PENDING, no data */
+  --color-info: #7fa7ff;   /* links, alert-delivered events, query keys */
+
+  /* ---- HTTP method accents (only for the method badge text) ---- */
+  --color-get: #7fd1ae;
+  --color-post: #9db7ff;
+  --color-put: #e7c07a;
+  --color-patch: #d7a6f5;
+  --color-delete: #f49a9c;
+  --color-head: #a9b1bc;
+
+  /* ---- Type ---- */
+  --font-sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", Consolas, monospace;
+
+  /* ---- Radius ---- */
+  --radius-sm: 5px;  /* pills, method badges */
+  --radius-md: 7px;  /* buttons, inputs */
+  --radius-lg: 10px; /* cards */
+  --radius-xl: 12px; /* modals */
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-canvas text-fg font-sans text-[13px] leading-[1.45] antialiased;
+  }
+  /* Numbers that change (latency, uptime) shouldn't jiggle */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-info) 35%, transparent);
+  }
+}
+
+@layer components {
+  /* Data tables (design: 11.5px faint headers, 1px row lines) */
+  .tbl {
+    @apply w-full border-collapse;
+  }
+  .tbl th {
+    @apply border-b border-line px-4 py-2.5 text-left text-[11.5px] font-medium whitespace-nowrap text-faint;
+  }
+  .tbl td {
+    @apply border-b border-line px-4 py-3 align-middle whitespace-nowrap;
+  }
+  .tbl tr:last-child td {
+    @apply border-b-0;
+  }
+  .tbl.compact td {
+    @apply py-[9px];
+  }
+}

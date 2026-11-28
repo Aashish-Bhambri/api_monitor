@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="kit.js"></script>
+<style>
+.scrim { position:fixed; inset:0; background:rgba(5,6,7,.72); backdrop-filter: blur(2px); display:grid; place-items:center; }
+.modal { width:620px; background:var(--panel); border:1px solid var(--line-2); border-radius:12px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.mh { padding:18px 20px 14px; display:flex; align-items:flex-start; }
+.mh h2 { font-size:16px; font-weight:600; letter-spacing:-.01em; }
+.mb { padding:4px 20px 20px; display:flex; flex-direction:column; gap:18px; }
+.urlrow { display:grid; grid-template-columns: 104px 1fr; border:1px solid var(--line-2); border-radius:8px; overflow:hidden; background:var(--bg); height:40px; }
+.urlrow .m { border-right:1px solid var(--line-2); display:flex; align-items:center; justify-content:space-between; padding:0 10px 0 12px; font-family:var(--mono); font-weight:600; font-size:12px; color:#7FD1AE; }
+.urlrow .v { display:flex; align-items:center; padding:0 12px; font-family:var(--mono); font-size:13px; }
+.caret { width:1.5px; height:16px; background:var(--text); margin-left:1px; }
+.intervals { display:grid; grid-template-columns: repeat(6,1fr); gap:6px; }
+.intervals span { height:34px; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:7px; font-family:var(--mono); font-size:12px; color:var(--text-2); }
+.intervals span.on { border-color:var(--text); color:var(--text); background:var(--hover); box-shadow: 0 0 0 3px rgba(231,233,236,.06); }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+.result { border:1px solid rgba(52,211,153,.25); background: rgba(52,211,153,.05); border-radius:8px; padding:12px 14px; display:grid; grid-template-columns: auto 1fr auto; gap:12px; align-items:center; }
+.toggle { width:30px; height:18px; border-radius:9px; background:var(--text); position:relative; flex:none; }
+.toggle::after { content:''; position:absolute; right:2px; top:2px; width:14px; height:14px; border-radius:50%; background:var(--bg); }
+.toggle.off { background:var(--line-2); } .toggle.off::after { left:2px; right:auto; background:var(--muted); }
+.ch { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; }
+.mf { padding:14px 20px; border-top:1px solid var(--line); display:flex; gap:8px; align-items:center; }
+</style></head><body><div class="app" id="app" style="filter:saturate(.8)"></div>
+<div class="scrim"><div class="modal">
+  <div class="mh"><div><h2>New monitor</h2><p class="muted" style="margin-top:3px">We'll send a request on every interval and open an incident when it fails.</p></div><span style="margin-left:auto;color:var(--faint)" id="x"></span></div>
+  <div class="mb">
+    <div><div class="label">Endpoint</div>
+      <div class="urlrow"><div class="m">GET <span id="chev" style="color:var(--faint)"></span></div><div class="v"><span class="muted">https://</span>api.acme.dev/v2/payments/refunds<span class="caret"></span></div></div>
+      <div class="hint">GET · POST · PUT · PATCH · DELETE · HEAD are supported. Query strings are kept as-is.</div></div>
+
+    <div class="result"><span class="pill up">200 OK</span><div class="mono" style="font-size:12px;color:var(--text-2)">Test request succeeded · <span style="color:var(--text)">143ms</span> · 2.1 KB application/json</div><span class="mono faint" style="font-size:11px">just now</span></div>
+
+    <div><div class="label">Check interval</div>
+      <div class="intervals"><span>30s</span><span class="on">1m</span><span>2m</span><span>5m</span><span>10m</span><span>30m</span></div>
+      <div class="hint">~1,440 checks per day</div></div>
+
+    <div class="two">
+      <div><div class="label">Project</div><div class="input" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center"><span class="proj-av" style="width:18px;height:18px;font-size:9px;border-radius:4px">PP</span>Payments Platform</span><span class="faint" id="c2"></span></div></div>
+      <div><div class="label">Timeout</div><div class="input" style="justify-content:space-between"><span class="mono">10,000</span><span class="faint mono" style="font-size:11.5px">ms</span></div></div>
+    </div>
+
+    <div><div class="label">Notify</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="ch"><span id="i1" style="color:var(--muted)"></span><span>#oncall-payments</span><span class="tag">Slack</span><span style="margin-left:auto" class="toggle"></span></div>
+        <div class="ch"><span id="i2" style="color:var(--muted)"></span><span>jordan@acme.dev</span><span class="tag">Email</span><span style="margin-left:auto" class="toggle off"></span></div>
+      </div></div>
+  </div>
+  <div class="mf"><button class="btn" id="t"></button><span style="flex:1"></span><button class="btn ghost">Cancel</button><button class="btn primary">Create monitor</button></div>
+</div></div>
+<script>
+mount('monitors', `<span>Payments Platform</span><span class="sep">/</span><b>Monitors</b>`, `<button class="btn primary">${I.plus}New monitor</button>`, `<div class="content"><div class="page-head"><div><h1>Monitors</h1><p>HTTP checks scheduled by the worker queue.</p></div></div><div class="card" style="height:640px"></div></div>`);
+document.getElementById('x').innerHTML = I.x; document.getElementById('chev').innerHTML = I.chev; document.getElementById('c2').innerHTML = I.chev;
+document.getElementById('i1').innerHTML = I.hash; document.getElementById('i2').innerHTML = I.mail; document.getElementById('t').innerHTML = I.bolt + 'Send test request';
+</script></body></html>

@@ -14,6 +14,7 @@ import {
   getLogs,
 } from "../controller/monitorController.js";
 import { authenticate } from "../middleware/authMiddleware.js";
+import { testUrl } from "../controller/testerController.js";
 
 const router = Router();
 
@@ -22,6 +23,9 @@ router.use(authenticate);
 // Collection endpoints
 router.post("/", createMonitor);
 router.get("/", getMonitors);
+
+// One-off request runner (not saved)
+router.post("/test-url", testUrl);
 
 // Incidents & Logs
 router.get("/incidents", getIncidents);
