@@ -6,7 +6,7 @@ import { Menu, MenuItem, useToast } from '@/components/ui/overlay'
 import { Button, Dot, Empty, ErrorNote, MethodBadge, Pill, Segmented, Skeleton, Url } from '@/components/ui/ui'
 import { useLogs } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
-import { cn, dateTime, ms, outcome, parseExecution, pathOf, RANGES, type CheckOutcome } from '@/lib/format'
+import { clock, cn, dateTime, ms, outcome, parseExecution, pathOf, RANGES, type CheckOutcome } from '@/lib/format'
 import type { LogWithMonitor } from '@/lib/types'
 
 type R = '15m' | '1h' | '24h'
@@ -90,10 +90,10 @@ export default function LogsPage() {
           </button>
         }
       />
-      <div className={cn('grid min-h-0 flex-1', selected ? 'grid-cols-[minmax(0,1fr)_420px]' : 'grid-cols-1')}>
-        <div className="flex min-w-0 flex-col border-r border-line">
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <div className="flex h-[34px] flex-1 items-center gap-2 rounded-[7px] border border-line-strong bg-canvas px-[11px] text-faint focus-within:border-fg">
+      <div className={cn('grid min-h-0 flex-1 grid-cols-1', selected && 'lg:grid-cols-[minmax(0,1fr)_420px]')}>
+        <div className="flex min-w-0 flex-col lg:border-r lg:border-line">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+            <div className="flex h-[34px] min-w-[200px] flex-1 basis-full items-center gap-2 rounded-[7px] border border-line-strong bg-canvas px-[11px] text-faint focus-within:border-fg md:basis-auto">
               <Search size={16} strokeWidth={1.7} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by URL, result or error…" className="w-full bg-transparent font-mono text-xs text-fg outline-none placeholder:text-faint" />
             </div>
@@ -126,9 +126,9 @@ export default function LogsPage() {
               <i key={i} className={cn('flex-1 rounded-[1px]', b.fail ? 'bg-down/80' : 'bg-line-strong')} style={{ height: `${b.h}%` }} title={`${b.total} checks, ${b.fail} failed`} />
             ))}
           </div>
-          <div className="grid grid-cols-[150px_108px_62px_1fr_74px] gap-3.5 border-b border-line px-4 py-[9px] text-[11.5px] text-faint">
+          <div className="grid grid-cols-[64px_44px_1fr_64px] gap-3.5 border-b border-line px-4 py-[9px] text-[11.5px] text-faint md:grid-cols-[150px_108px_62px_1fr_74px]">
             <span>Timestamp</span>
-            <span>Result</span>
+            <span className="hidden md:block">Result</span>
             <span>Status</span>
             <span>Request</span>
             <span className="text-right">Duration</span>
@@ -142,12 +142,15 @@ export default function LogsPage() {
                 key={l.id}
                 onClick={() => set('id', l.id === selected?.l.id ? null : l.id)}
                 className={cn(
-                  'grid w-full cursor-pointer grid-cols-[150px_108px_62px_1fr_74px] items-center gap-3.5 border-b border-line/60 px-4 py-[7px] text-left font-mono text-xs hover:bg-hover/50',
+                  'grid w-full cursor-pointer grid-cols-[64px_44px_1fr_64px] items-center gap-3.5 md:grid-cols-[150px_108px_62px_1fr_74px] border-b border-line/60 px-4 py-[7px] text-left font-mono text-xs hover:bg-hover/50',
                   selected?.l.id === l.id && 'bg-hover shadow-[inset_2px_0_0_var(--color-fg)]',
                 )}
               >
-                <span className="text-faint">{dateTime(l.createdAt)}</span>
-                <span className={cn('text-[11px] font-medium', outcomeColor[o])}>{o}</span>
+                <span className="text-faint">
+                  <span className="md:hidden">{clock(l.createdAt, true)}</span>
+                  <span className="hidden md:inline">{dateTime(l.createdAt)}</span>
+                </span>
+                <span className={cn('hidden text-[11px] font-medium md:block', outcomeColor[o])}>{o}</span>
                 <span className={r?.success ? 'text-fg-2' : 'text-down'}>{r?.statusCode ?? '—'}</span>
                 <span className="flex min-w-0 items-center gap-2.5 text-fg-2">
                   <MethodBadge method={l.monitor.method} small />
@@ -160,7 +163,7 @@ export default function LogsPage() {
         </div>
 
         {selected && (
-          <div className="flex flex-col gap-4 overflow-y-auto p-[18px]">
+          <div className="fixed inset-0 z-40 flex flex-col gap-4 overflow-y-auto bg-canvas p-[18px] lg:static lg:z-auto">
             <div className="flex items-center gap-2.5">
               <Pill tone={selected.o === 'SUCCESS' ? 'up' : 'down'}>{selected.o}</Pill>
               <span className="truncate font-mono text-[11.5px] text-faint">{selected.l.id}</span>

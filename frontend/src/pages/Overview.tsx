@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ChevronRight, Plus, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, Plus, TriangleAlert } from 'lucide-react'
 import { Content, Topbar } from '@/components/layout/AppShell'
 import { MonitorFormModal } from '@/components/MonitorFormModal'
 import { LineChart, UptimeBars } from '@/components/ui/charts'
 import { useToast } from '@/components/ui/overlay'
 import { Button, Card, CardHeader, Dot, Empty, ErrorNote, MethodBadge, PageHead, Segmented, Skeleton, Stat, StatRow, statusTone, Url, type Tone } from '@/components/ui/ui'
-import { useIncidents, useMonitorActions, useMonitors } from '@/hooks/queries'
+import { useIncidents, useMonitorActions, useMonitors, useProjectStats } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
-import { clock, cn, duration, intervalLabel, ms, num, pathOf, pct, percentile, RANGES, whenShort } from '@/lib/format'
-import { bucketize, historyBars, incidentEnd, incidentSeconds, inRange, monitorStats } from '@/lib/stats'
+import { clock, cn, duration, intervalLabel, ms, num, pathOf, pct, RANGES, whenShort } from '@/lib/format'
+import { historyBars, incidentEnd, incidentSeconds } from '@/lib/stats'
 
 type OvRange = '1h' | '24h' | '7d' | '30d'
 
@@ -17,8 +17,9 @@ export default function Overview() {
   const { project } = useProject()
   const { data: monitors, isLoading, error, refetch } = useMonitors(project?.id)
   const { data: allIncidents = [] } = useIncidents()
-  const { resolveIncident } = useMonitorActions()
+  const { resolveIncident, acknowledgeIncident } = useMonitorActions()
   const [range, setRange] = useState<OvRange>('24h')
+  const { data: stats, isLoading: statsLoading } = useProjectStats(project?.id, range)
   const [creating, setCreating] = useState(false)
   const now = useNow()
   const toast = useToast()
@@ -28,29 +29,19 @@ export default function Overview() {
   const ongoing = incidents.filter((i) => i.status === 'ONGOING')
   const list = useMemo(() => monitors ?? [], [monitors])
 
-  const data = useMemo(() => {
-    const results = list.flatMap((m) => inRange(m.results, range, now))
-    const times = results.map((r) => r.responseTime)
-    const failed = results.filter((r) => !r.success).length
-    const prev = list.flatMap((m) => m.results.filter((r) => {
-      const t = new Date(r.checkedAt).getTime()
-      return t < now - RANGES[range] && t >= now - 2 * RANGES[range]
-    }))
-    const prevUptime = prev.length ? ((prev.length - prev.filter((r) => !r.success).length) / prev.length) * 100 : null
-    const prevP50 = percentile(prev.map((r) => r.responseTime), 50)
-    const inRangeInc = incidents.filter((i) => incidentEnd(i, now) >= now - RANGES[range])
-    const resolved = inRangeInc.filter((i) => i.status === 'RESOLVED')
-    return {
-      results,
-      uptime: results.length ? ((results.length - failed) / results.length) * 100 : null,
-      p50: percentile(times, 50),
-      prevUptime,
-      prevP50,
-      incidents: inRangeInc,
-      mttr: resolved.length ? resolved.reduce((n, i) => n + incidentSeconds(i, now), 0) / resolved.length : null,
-      buckets: bucketize(results, range, 72, now),
-    }
-  }, [list, incidents, range, now])
+  // Uptime, percentiles and the chart come from the server over the whole range;
+  // incident bands and events come from the incidents list.
+  const rangeIncidents = useMemo(() => incidents.filter((i) => incidentEnd(i, now) >= now - RANGES[range]), [incidents, range, now])
+  const data = {
+    total: stats?.total ?? 0,
+    uptime: stats?.uptime ?? null,
+    p50: stats?.p50 ?? null,
+    prevUptime: stats?.previous.uptime ?? null,
+    prevP50: stats?.previous.p50 ?? null,
+    incidents: rangeIncidents,
+    mttr: stats?.incidents.mttr ?? null,
+    buckets: (stats?.series ?? []).map((p) => ({ ...p, t: new Date(p.t).getTime() })),
+  }
 
   const counts = { UP: 0, DOWN: 0, PAUSED: 0, PENDING: 0 }
   list.forEach((m) => counts[m.status]++)
@@ -78,7 +69,7 @@ export default function Overview() {
   const bands = data.incidents.map((i) => [new Date(i.startedAt).getTime(), incidentEnd(i, now)] as [number, number])
   const hasChart = data.buckets.some((b) => b.count > 0)
   const delta = (a: number | null, b: number | null, unit: string, lowerIsGood: boolean) => {
-    if (a == null || b == null) return { text: `across ${num(data.results.length)} checks`, tone: 'flat' as const }
+    if (a == null || b == null) return { text: `across ${num(data.total)} checks`, tone: 'flat' as const }
     const d = a - b
     const good = lowerIsGood ? d <= 0 : d >= 0
     return { text: `${d >= 0 ? '+' : '−'}${unit === '%' ? Math.abs(d).toFixed(2) : num(Math.round(Math.abs(d)))}${unit} vs previous ${range}`, tone: Math.abs(d) < 0.005 ? ('flat' as const) : good ? ('good' as const) : ('bad' as const) }
@@ -97,7 +88,7 @@ export default function Overview() {
         />
 
         {banner && (
-          <div className="flex items-center gap-3.5 rounded-lg border border-down/28 bg-gradient-to-r from-down/9 to-down/2 py-3 pr-3.5 pl-4">
+          <div className="flex flex-wrap items-center gap-3.5 rounded-lg border border-down/28 bg-gradient-to-r from-down/9 to-down/2 py-3 pr-3.5 pl-4">
             <div className="grid size-7 flex-none place-items-center rounded-[7px] bg-down/12 text-down">
               <TriangleAlert size={16} strokeWidth={1.7} />
             </div>
@@ -108,16 +99,28 @@ export default function Overview() {
               <div className="mt-0.5 font-mono text-[11.5px] text-muted">
                 Ongoing for {duration((now - new Date(banner.startedAt).getTime()) / 1000)} · started {clock(banner.startedAt, true)}
                 {ongoing.length > 1 && ` · ${ongoing.length - 1} more open incident${ongoing.length > 2 ? 's' : ''}`}
+                {banner.acknowledgedAt && <span className="text-warn"> · acknowledged{banner.acknowledgedBy ? ` by ${banner.acknowledgedBy}` : ''}</span>}
               </div>
             </div>
-            <div className="ml-auto flex flex-none gap-2">
-              <Button
-                size="sm"
-                loading={resolveIncident.isPending}
-                onClick={() => resolveIncident.mutateAsync(banner.id).then(() => toast('Incident resolved'), (e) => toast(e.message, 'down'))}
-              >
-                Resolve
-              </Button>
+            <div className="flex flex-none gap-2 sm:ml-auto">
+              {banner.acknowledgedAt ? (
+                <Button
+                  size="sm"
+                  loading={resolveIncident.isPending}
+                  onClick={() => resolveIncident.mutateAsync(banner.id).then(() => toast('Incident resolved'), (e) => toast(e.message, 'down'))}
+                >
+                  Resolve
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  icon={Check}
+                  loading={acknowledgeIncident.isPending}
+                  onClick={() => acknowledgeIncident.mutateAsync(banner.id).then(() => toast('Incident acknowledged'), (e) => toast(e.message, 'down'))}
+                >
+                  Acknowledge
+                </Button>
+              )}
               <Button size="sm" variant="primary" onClick={() => navigate(`/app/incidents?id=${banner.id}`)}>
                 View incident
               </Button>
@@ -127,7 +130,7 @@ export default function Overview() {
 
         {error && <ErrorNote error={error} onRetry={refetch} />}
 
-        {isLoading ? (
+        {isLoading || (statsLoading && !stats) ? (
           <Skeleton className="h-[106px]" />
         ) : (
           <StatRow>
@@ -138,7 +141,7 @@ export default function Overview() {
           </StatRow>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-5">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Card>
             <CardHeader
               title="Response time"
@@ -152,7 +155,7 @@ export default function Overview() {
               }
             />
             <div className="pt-3.5 pr-2 pb-2">
-              {isLoading ? (
+              {statsLoading && !stats ? (
                 <Skeleton className="h-[250px]" />
               ) : hasChart ? (
                 <LineChart
@@ -205,11 +208,12 @@ export default function Overview() {
         </div>
 
         <Card className="overflow-hidden">
-          <CardHeader title="Monitors" sub="last 60 checks" right={<Button variant="ghost" size="sm" onClick={() => navigate('/app/monitors')}>All monitors <ChevronRight size={14} /></Button>} />
+          <CardHeader title="Monitors" sub={`history: last 60 checks · uptime and p50: ${range}`} right={<Button variant="ghost" size="sm" onClick={() => navigate('/app/monitors')}>All monitors <ChevronRight size={14} /></Button>} />
           {list.length === 0 && !isLoading ? (
             <Empty title="No monitors yet" desc="Add your first endpoint to start collecting checks." action={<Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New monitor</Button>} />
           ) : (
-            <table className="tbl">
+            <div className="overflow-x-auto">
+            <table className="tbl min-w-[640px]">
               <thead>
                 <tr>
                   <th />
@@ -224,7 +228,8 @@ export default function Overview() {
                   .sort((a, b) => ({ DOWN: 0, UP: 1, PENDING: 2, PAUSED: 3 })[a.status] - ({ DOWN: 0, UP: 1, PENDING: 2, PAUSED: 3 })[b.status])
                   .slice(0, 6)
                   .map((m) => {
-                    const s = monitorStats(inRange(m.results, range, now))
+                    const s = stats?.monitors[m.id]
+                    const slow = (s?.p50 ?? 0) >= 1000
                     return (
                       <tr key={m.id} className="cursor-pointer hover:bg-hover/60" onClick={() => navigate(`/app/monitors/${m.id}`)}>
                         <td className="w-5 pr-0"><Dot tone={statusTone[m.status]} /></td>
@@ -234,14 +239,15 @@ export default function Overview() {
                             <Url url={m.url} className="truncate" />
                           </Link>
                         </td>
-                        <td><UptimeBars bars={historyBars(m.results, 60)} height={18} className="w-[300px]" /></td>
-                        <td className={cn('tabular text-right font-mono', m.status === 'DOWN' ? 'text-down' : 'text-fg-2')}>{pct(s.uptime)}</td>
-                        <td className={cn('tabular text-right font-mono', m.status === 'DOWN' ? 'text-down' : s.slow ? 'text-warn' : 'text-fg-2')}>{ms(s.p50)}</td>
+                        <td><UptimeBars bars={historyBars(m.results, 60)} height={18} className="w-[200px] xl:w-[300px]" /></td>
+                        <td className={cn('tabular text-right font-mono', m.status === 'DOWN' ? 'text-down' : 'text-fg-2')}>{pct(s?.uptime ?? null)}</td>
+                        <td className={cn('tabular text-right font-mono', m.status === 'DOWN' ? 'text-down' : slow ? 'text-warn' : 'text-fg-2')}>{ms(s?.p50)}</td>
                       </tr>
                     )
                   })}
               </tbody>
             </table>
+            </div>
           )}
         </Card>
       </Content>

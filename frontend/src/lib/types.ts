@@ -33,6 +33,8 @@ export interface Incident {
   duration: number | null // seconds, set on recovery
   status: IncidentStatus
   cause: string | null
+  acknowledgedAt: string | null
+  acknowledgedBy: string | null
 }
 
 export interface MonitorLog {
@@ -50,6 +52,10 @@ export interface Monitor {
   url: string
   method: HttpMethod
   interval: number // seconds
+  timeout: number // ms
+  expectedStatus: string | null // e.g. "200-299"; null = 200–399
+  headers: Record<string, string> | null
+  body: string | null
   status: MonitorStatus
   createdAt: string
   updatedAt: string
@@ -105,4 +111,67 @@ export interface TestUrlResult {
   body: string
   truncated: boolean
   error?: string
+}
+
+export interface MonitorSettings {
+  url: string
+  method: HttpMethod
+  interval: number
+  timeout?: number
+  expectedStatus?: string | null
+  headers?: Record<string, string> | null
+  body?: string | null
+}
+
+export interface User {
+  id: number
+  email: string
+  createdAt: string
+}
+
+export type StatsRange = '1h' | '24h' | '7d' | '30d'
+
+export interface StatsSummary {
+  total: number
+  failed: number
+  uptime: number | null
+  p50: number | null
+  p95: number | null
+  avg: number | null
+  max: number | null
+}
+
+export interface StatsPoint {
+  t: string
+  count: number
+  failed: number
+  p50: number | null
+  p95: number | null
+}
+
+export interface IncidentStats {
+  count: number
+  open: number
+  mttr: number | null
+  longest: { id: string; duration: number; startedAt: string } | null
+}
+
+export interface MonitorStatsResponse extends StatsSummary {
+  range: StatsRange
+  from: string
+  to: string
+  previous: StatsSummary
+  series: StatsPoint[]
+  statusCodes: { code: number | null; count: number }[]
+  incidents: IncidentStats
+}
+
+export interface ProjectStatsResponse extends StatsSummary {
+  range: StatsRange
+  from: string
+  to: string
+  previous: StatsSummary
+  series: StatsPoint[]
+  incidents: IncidentStats
+  monitors: Record<string, StatsSummary>
 }

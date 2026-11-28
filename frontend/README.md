@@ -24,6 +24,23 @@ In dev, Vite proxies `/api/*` to `http://localhost:5000`, so no CORS setup is ne
 
 > The scheduled checks run in a BullMQ worker inside the Express process. Vercel's serverless functions don't keep that worker alive, so run the server (or `npm run dev:worker`) on a long-lived host such as Railway, Fly or a VM for checks to keep running.
 
+## Tests
+
+```bash
+# frontend: end-to-end browser tests (API mocked in e2e/mockApi.ts — no backend needed)
+cd frontend && npm run test:e2e      # uses your installed Chrome locally; CI installs Chromium
+
+# server: unit + API tests against a real Postgres
+cd server && npm test                # runs PGlite (Postgres in WASM) automatically — no Docker needed
+                                     # or set TEST_DATABASE_URL to use your own test database
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs both on every push to `main` and on every PR.
+
+## Error tracking
+
+Set `VITE_SENTRY_DSN` (frontend, at build time) and `SENTRY_DSN` (server) to send errors to Sentry. Without them, nothing is sent. Tokens, cookies and passwords are stripped from events.
+
 ## Structure
 
 ```

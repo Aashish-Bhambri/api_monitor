@@ -6,6 +6,7 @@ import { Button, Dot, Hint, Input, Label, MethodBadge, Url } from '@/components/
 import { useAuth } from '@/hooks/useAuth'
 import type { BarKind } from '@/lib/stats'
 import type { HttpMethod } from '@/lib/types'
+import { passwordProblem } from '@/lib/password'
 
 const DEMO: [tone: 'up' | 'down', HttpMethod, string, string, BarKind[]][] = [
   ['up', 'GET', 'api.acme.dev/v1/health', '112ms', Array(30).fill('up')],
@@ -30,7 +31,10 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (mode === 'signup' && password.length < 8) return setError('Use at least 8 characters for your password.')
+    if (mode === 'signup') {
+      const problem = passwordProblem(password)
+      if (problem) return setError(problem)
+    }
     setBusy(true)
     try {
       await (mode === 'login' ? login(email.trim(), password) : signup(email.trim(), password))
@@ -44,12 +48,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
   const isLogin = mode === 'login'
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="flex flex-col px-12 py-9">
-        <Link to="/" className="flex items-center gap-[9px] text-sm font-semibold tracking-[-.01em]">
-          <BrandMark />
-          API Monitor
-        </Link>
+    <AuthLayout>
         <form onSubmit={submit} className="m-auto w-full max-w-[360px] py-10">
           <h1 className="text-2xl font-semibold tracking-[-.025em]">{isLogin ? 'Sign in' : 'Create your account'}</h1>
           <p className="mt-1.5 text-muted">
@@ -60,7 +59,18 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-10" placeholder="you@company.com" />
           </div>
           <div className="mt-[18px]">
-            <Label htmlFor="password">Password</Label>
+            <Label
+              htmlFor="password"
+              right={
+                isLogin && (
+                  <Link to="/forgot-password" className="text-muted hover:text-fg">
+                    Forgot?
+                  </Link>
+                )
+              }
+            >
+              Password
+            </Label>
             <Input
               id="password"
               type="password"
@@ -69,7 +79,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="h-10"
-              placeholder={isLogin ? '' : 'At least 8 characters'}
+              placeholder={isLogin ? '' : '8+ characters, letters and numbers'}
             />
           </div>
           {error && (
@@ -99,8 +109,22 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               </>
             )}
           </p>
-          {!isLogin && <Hint>Passwords are hashed with bcrypt. Sessions last one hour.</Hint>}
+          {!isLogin && <Hint>Passwords are hashed with bcrypt. You stay signed in on this device for 30 days.</Hint>}
         </form>
+    </AuthLayout>
+  )
+}
+
+/** Two-column auth layout: form on the left, live-checks illustration on the right. */
+export function AuthLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <div className="flex flex-col px-6 py-9 sm:px-12">
+        <Link to="/" className="flex items-center gap-[9px] text-sm font-semibold tracking-[-.01em]">
+          <BrandMark />
+          API Monitor
+        </Link>
+        {children}
         <div className="flex gap-4 font-mono text-[11px] text-faint">
           <span>© {new Date().getFullYear()} API Monitor</span>
           <Link to="/" className="ml-auto hover:text-muted">

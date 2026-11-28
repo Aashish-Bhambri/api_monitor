@@ -6,11 +6,11 @@ import { MonitorFormModal } from '@/components/MonitorFormModal'
 import { Sparkline, UptimeBars } from '@/components/ui/charts'
 import { Menu, MenuItem, useConfirm, useToast } from '@/components/ui/overlay'
 import { Button, Card, Dot, Empty, ErrorNote, MethodBadge, PageHead, Segmented, Skeleton, StatusPill, Url } from '@/components/ui/ui'
-import { useMonitorActions, useMonitors } from '@/hooks/queries'
+import { useMonitorActions, useMonitors, useProjectStats } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
-import { ago, cn, intervalLabel, ms, pct, type RangeKey } from '@/lib/format'
-import { historyBars, inRange, monitorStats } from '@/lib/stats'
-import { HTTP_METHODS, type HttpMethod, type Monitor, type MonitorStatus } from '@/lib/types'
+import { ago, cn, intervalLabel, ms, pct } from '@/lib/format'
+import { historyBars } from '@/lib/stats'
+import { HTTP_METHODS, type HttpMethod, type Monitor, type MonitorStatus, type StatsSummary } from '@/lib/types'
 
 const STATUS_ORDER: Record<MonitorStatus, number> = { DOWN: 0, UP: 1, PENDING: 2, PAUSED: 3 }
 type Filter = 'ALL' | MonitorStatus
@@ -60,7 +60,8 @@ export default function MonitorsPage() {
   const filter = (params.get('status') as Filter) || 'ALL'
   const method = (params.get('method') as HttpMethod | null) ?? null
   const sort = (params.get('sort') as Sort) || 'status'
-  const range = (params.get('range') as RangeKey) || '24h'
+  const range = (params.get('range') as '1h' | '24h' | '7d') || '24h'
+  const { data: stats } = useProjectStats(project?.id, range)
   const set = (k: string, v: string | null) =>
     setParams((p) => {
       if (v == null) p.delete(k)
@@ -69,7 +70,11 @@ export default function MonitorsPage() {
     })
 
   const rows = useMemo(() => {
-    const list = (monitors ?? []).map((m) => ({ m, s: monitorStats(inRange(m.results, range, now)) }))
+    const empty: StatsSummary = { total: 0, failed: 0, uptime: null, p50: null, p95: null, avg: null, max: null }
+    const list = (monitors ?? []).map((m) => {
+      const s = stats?.monitors[m.id] ?? empty
+      return { m, s: { ...s, slow: (s.p50 ?? 0) >= 1000 } }
+    })
     const filtered = list.filter(({ m }) => (filter === 'ALL' || m.status === filter) && (!method || m.method === method))
     return filtered.sort((a, b) => {
       if (sort === 'latency') return (b.s.p50 ?? -1) - (a.s.p50 ?? -1)
@@ -77,7 +82,7 @@ export default function MonitorsPage() {
       if (sort === 'newest') return b.m.createdAt.localeCompare(a.m.createdAt)
       return STATUS_ORDER[a.m.status] - STATUS_ORDER[b.m.status] || a.m.url.localeCompare(b.m.url)
     })
-  }, [monitors, filter, method, sort, range, now])
+  }, [monitors, stats, filter, method, sort])
 
   const count = (s: MonitorStatus) => monitors?.filter((m) => m.status === s).length ?? 0
   const totalChecks = rows.reduce((n, r) => n + r.s.total, 0)
@@ -169,8 +174,8 @@ export default function MonitorsPage() {
         {error ? (
           <ErrorNote error={error} onRetry={refetch} />
         ) : (
-          <Card className="overflow-hidden">
-            <table className="tbl">
+          <Card className="overflow-x-auto">
+            <table className="tbl min-w-[880px]">
               <thead>
                 <tr>
                   <th>Status</th>

@@ -63,7 +63,7 @@ export default function IncidentsPage() {
             <Empty icon={TriangleAlert} title="No incidents" desc={`Nothing ${status === 'all' ? '' : status + ' '}in the last ${range}. Incidents appear here when a monitor fails a check.`} />
           </Card>
         ) : (
-          <div className="grid grid-cols-[440px_minmax(0,1fr)] items-start gap-5">
+          <div className="grid items-start gap-5 xl:grid-cols-[440px_minmax(0,1fr)]">
             <Card className="overflow-hidden">
               {ongoing.length > 0 && <Group label={`ONGOING · ${ongoing.length}`} />}
               {ongoing.map((i) => <Item key={i.id} i={i} sel={i.id === selected?.id} now={now} onSelect={() => set('id', i.id)} />)}
@@ -104,6 +104,7 @@ function Item({ i, sel, now, onSelect }: { i: IncidentWithMonitor; sel: boolean;
             {i.resolvedAt && ` → ${clock(i.resolvedAt)}`}
           </span>
           <span className="truncate">{splitUrl(i.monitor.url).host}</span>
+          {live && i.acknowledgedAt && <span className="truncate text-warn">ACK{i.acknowledgedBy ? ` · ${i.acknowledgedBy.split('@')[0]}` : ''}</span>}
         </div>
       </div>
       <div className={cn('text-right font-mono text-xs', live ? 'text-down' : 'text-muted')}>{duration(incidentSeconds(i, now))}</div>
@@ -112,7 +113,7 @@ function Item({ i, sel, now, onSelect }: { i: IncidentWithMonitor; sel: boolean;
 }
 
 function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
-  const { resolveIncident } = useMonitorActions()
+  const { resolveIncident, acknowledgeIncident } = useMonitorActions()
   const toast = useToast()
   const live = i.status === 'ONGOING'
   const start = new Date(i.startedAt).getTime()
@@ -133,12 +134,13 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
       sub: r.success ? undefined : `Response time ${ms(r.responseTime)}`,
     })),
     { t: i.startedAt, color: 'var(--color-down)', title: 'Incident opened', pre: i.cause ?? undefined },
+    ...(i.acknowledgedAt ? [{ t: i.acknowledgedAt, color: 'var(--color-warn)', title: 'Acknowledged', sub: i.acknowledgedBy ? `by ${i.acknowledgedBy}` : undefined }] : []),
     ...(i.resolvedAt ? [{ t: i.resolvedAt, color: 'var(--color-up)', title: `Resolved after ${duration(incidentSeconds(i, now))}`, sub: 'First successful check closed the incident' }] : []),
   ].sort((a, b) => b.t.localeCompare(a.t))
 
   return (
     <Card>
-      <div className="flex items-start gap-2.5 border-b border-line p-4">
+      <div className="flex flex-wrap items-start gap-2.5 border-b border-line p-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <Pill tone={live ? 'down' : 'up'}>{i.status}</Pill>
@@ -149,9 +151,14 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
             <Url url={i.monitor.url} className="truncate text-[14px]" />
           </div>
         </div>
-        <div className="ml-auto flex flex-none gap-2">
+        <div className="flex flex-none flex-wrap gap-2 sm:ml-auto">
+          {live && !i.acknowledgedAt && (
+            <Button icon={Check} loading={acknowledgeIncident.isPending} onClick={() => acknowledgeIncident.mutateAsync(i.id).then(() => toast('Incident acknowledged'), (e) => toast(e.message, 'down'))}>
+              Acknowledge
+            </Button>
+          )}
           {live && (
-            <Button icon={Check} loading={resolveIncident.isPending} onClick={() => resolveIncident.mutateAsync(i.id).then(() => toast('Incident resolved'), (e) => toast(e.message, 'down'))}>
+            <Button loading={resolveIncident.isPending} onClick={() => resolveIncident.mutateAsync(i.id).then(() => toast('Incident resolved'), (e) => toast(e.message, 'down'))}>
               Resolve
             </Button>
           )}
@@ -162,14 +169,14 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
           </Link>
         </div>
       </div>
-      <div className="grid grid-cols-4 border-b border-line">
+      <div className="grid grid-cols-2 border-b border-line sm:grid-cols-4">
         {[
           ['Started', `${dateShort(i.startedAt)} ${clock(i.startedAt, true)}`, ''],
           ['Duration', duration(incidentSeconds(i, now)), live ? 'text-down' : ''],
           ['Monitor status', i.monitor.status, i.monitor.status === 'DOWN' ? 'text-down' : i.monitor.status === 'UP' ? 'text-up' : 'text-muted'],
           ['Last status', last ? String(last.statusCode ?? 'NO RESPONSE') : '—', last && !last.success ? 'text-down' : ''],
         ].map(([k, v, c]) => (
-          <div key={k} className="border-r border-line px-4 py-3.5 last:border-r-0">
+          <div key={k} className="border-line px-4 py-3.5 not-last:border-b odd:border-r sm:border-r sm:not-last:border-b-0 sm:last:border-r-0 [&:nth-child(3)]:border-b-0">
             <div className="text-[11.5px] text-muted">{k}</div>
             <div className={cn('mt-1 font-mono text-sm', c)}>{v}</div>
           </div>

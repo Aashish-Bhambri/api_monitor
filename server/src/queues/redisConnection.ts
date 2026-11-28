@@ -1,82 +1,53 @@
-
 import "dotenv/config";
-import { Redis } from "ioredis";
+import { Redis, type RedisOptions } from "ioredis";
+import type { ConnectionOptions } from "bullmq";
 
-const DEFAULT_UPSTASH_HOST = "striking-serval-180344.upstash.io";
-const DEFAULT_UPSTASH_TOKEN = "gQAAAAAAAsB4AAIgcDJkZmUwN2Q5Zjg4Yzg0ZjBiYjk5ZjE4ZWI3ODgxMzE1Nw";
-
-function parseRedisConfig() {
-  let raw = (process.env.REDIS_URL || "").trim();
-  // Strip enclosing quotes if user pasted with quotes in Vercel UI
-  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
-    raw = raw.slice(1, -1).trim();
-  }
-  // If protocol was https:// from Upstash REST URL, or missing protocol
-  if (raw.startsWith("https://")) {
-    const host = raw.replace("https://", "").replace(/\/$/, "");
-    raw = `rediss://default:${DEFAULT_UPSTASH_TOKEN}@${host}:6379`;
-  } else if (raw && !raw.includes("://")) {
-    raw = `rediss://${raw}`;
-  }
-
-  if (!raw) {
-    raw = `rediss://default:${DEFAULT_UPSTASH_TOKEN}@${DEFAULT_UPSTASH_HOST}:6379`;
-  }
-
-  try {
-    const parsed = new URL(raw);
-    const host = parsed.hostname || DEFAULT_UPSTASH_HOST;
-    const isTls = parsed.protocol === "rediss:" || host.includes("upstash.io");
-    const password = parsed.password
-      ? decodeURIComponent(parsed.password)
-      : (host === DEFAULT_UPSTASH_HOST ? DEFAULT_UPSTASH_TOKEN : undefined);
-
-    const opts: Record<string, any> = {
-      host,
-      port: Number(parsed.port || 6379),
-      connectTimeout: 4000,
-      maxRetriesPerRequest: null,
-    };
-    if (parsed.username || password) {
-      opts.username = parsed.username ? decodeURIComponent(parsed.username) : "default";
+/**
+ * Redis connection for BullMQ. Configure with REDIS_URL, e.g.
+ *   redis://localhost:6379
+ *   rediss://default:<password>@<host>.upstash.io:6379
+ *
+ * No credentials are hard-coded: without REDIS_URL the queue and worker are
+ * disabled and the API still runs (checks just won't be scheduled).
+ */
+function parseRedisConfig(): { options: RedisOptions; url: string } | null {
+    let raw = (process.env.REDIS_URL || "").trim();
+    if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) raw = raw.slice(1, -1).trim();
+    if (!raw) return null;
+    if (raw.startsWith("http://") || raw.startsWith("https://")) {
+        console.error("REDIS_URL must be a redis:// or rediss:// URL (not the Upstash REST URL). Queue disabled.");
+        return null;
     }
-    if (password) {
-      opts.password = password;
+    if (!raw.includes("://")) raw = `rediss://${raw}`;
+
+    try {
+        const parsed = new URL(raw);
+        const host = parsed.hostname;
+        const options: RedisOptions = {
+            host,
+            port: Number(parsed.port || 6379),
+            connectTimeout: 4000,
+            maxRetriesPerRequest: null,
+        };
+        if (parsed.username) options.username = decodeURIComponent(parsed.username);
+        if (parsed.password) options.password = decodeURIComponent(parsed.password);
+        if (parsed.protocol === "rediss:" || host.endsWith("upstash.io")) options.tls = { servername: host };
+        return { options, url: raw };
+    } catch (err) {
+        console.error("Invalid REDIS_URL, queue disabled:", err instanceof Error ? err.message : err);
+        return null;
     }
-    if (isTls) {
-      opts.tls = { servername: host };
-    }
-    return {
-      options: opts,
-      urlStr: raw,
-    };
-  } catch (err) {
-    console.error("Warning: Failed to parse REDIS_URL, falling back:", err);
-    return {
-      options: {
-        host: DEFAULT_UPSTASH_HOST,
-        port: 6379,
-        username: "default",
-        password: DEFAULT_UPSTASH_TOKEN,
-        tls: { servername: DEFAULT_UPSTASH_HOST },
-        connectTimeout: 4000,
-        maxRetriesPerRequest: null,
-      },
-      urlStr: `rediss://default:${DEFAULT_UPSTASH_TOKEN}@${DEFAULT_UPSTASH_HOST}:6379`,
-    };
-  }
 }
 
-const { options: redisOptionsConfig, urlStr: parsedRedisUrl } = parseRedisConfig();
+const config = parseRedisConfig();
 
-export const redisOptions = redisOptionsConfig as any;
+export const redisEnabled = config !== null;
+export const redisOptions = (config?.options ?? null) as ConnectionOptions | null;
 
-export const workerRedisConnection = new Redis(parsedRedisUrl, {
-  maxRetriesPerRequest: null,
-  lazyConnect: true,
-  connectTimeout: 4000,
-});
-
-workerRedisConnection.on("error", (err) => {
-  console.warn("workerRedisConnection error:", err.message);
-});
+/** Lazily created connection for the standalone worker process. */
+let _workerConn: Redis | null = null;
+export function getWorkerRedisConnection(): Redis | null {
+    if (!config) return null;
+    _workerConn ??= new Redis(config.url, { maxRetriesPerRequest: null, lazyConnect: true, connectTimeout: 4000 });
+    return _workerConn;
+}

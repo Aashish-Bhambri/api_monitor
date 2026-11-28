@@ -1,18 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, setUnauthorizedHandler, tokenStore } from '@/lib/api'
+import { api, refreshSession, setSessionLostHandler, tokenStore } from '@/lib/api'
+import { setUser as setSentryUser } from '@/lib/sentry'
 
 interface AuthState {
   token: string | null
   email: string | null
+  /** True while we try to restore a session from the refresh cookie on first load. */
+  restoring: boolean
   login: (email: string, password: string) => Promise<void>
   signup: (email: string, password: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
+  /** Clears local state after the server already ended the session (e.g. account deleted). */
+  clear: () => void
 }
 
 const AuthContext = createContext<AuthState | null>(null)
 
-function decode(token: string | null): { email?: string; exp?: number } | null {
+function decode(token: string | null): { email?: string; exp?: number; userId?: number } | null {
   if (!token) return null
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -21,54 +26,68 @@ function decode(token: string | null): { email?: string; exp?: number } | null {
     return null
   }
 }
-
-function validToken() {
-  const t = tokenStore.get()
-  const p = decode(t)
-  if (!t || !p || (p.exp && p.exp * 1000 < Date.now())) {
-    tokenStore.clear()
-    return null
-  }
-  return t
+const isFresh = (t: string | null) => {
+  const exp = decode(t)?.exp
+  return !!t && !!exp && exp * 1000 > Date.now() + 5_000
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(validToken)
+  const [token, setToken] = useState<string | null>(() => (isFresh(tokenStore.get()) ? tokenStore.get() : null))
+  const [restoring, setRestoring] = useState(() => !isFresh(tokenStore.get()))
   const qc = useQueryClient()
 
-  const logout = useCallback(() => {
-    tokenStore.clear()
-    setToken(null)
+  // Keep React state in sync with the token store (refreshes happen inside the API client).
+  useEffect(() => {
+    const unsubscribe = tokenStore.subscribe(setToken)
+    return () => {
+      unsubscribe()
+    }
+  }, [])
+
+  const clear = useCallback(() => {
+    tokenStore.set(null)
     qc.clear()
   }, [qc])
 
-  useEffect(() => setUnauthorizedHandler(logout), [logout])
+  useEffect(() => setSessionLostHandler(() => qc.clear()), [qc])
 
-  // JWTs from the server expire after 1h — sign out when that happens.
+  // On first load without a fresh access token, try the refresh cookie.
+  useEffect(() => {
+    if (!restoring) return
+    refreshSession().finally(() => setRestoring(false))
+  }, [restoring])
+
+  // Refresh ~1 minute before the access token expires so requests never stall on a 401.
   useEffect(() => {
     const exp = decode(token)?.exp
     if (!exp) return
-    const t = setTimeout(logout, Math.max(0, exp * 1000 - Date.now()))
+    const t = setTimeout(() => refreshSession(), Math.max(5_000, exp * 1000 - Date.now() - 60_000))
     return () => clearTimeout(t)
-  }, [token, logout])
+  }, [token])
+
+  useEffect(() => {
+    const d = decode(token)
+    setSentryUser(d?.userId ? { id: String(d.userId) } : null)
+  }, [token])
 
   const login = useCallback(async (email: string, password: string) => {
     const { token } = await api.login(email, password)
     tokenStore.set(token)
-    setToken(token)
   }, [])
 
-  const signup = useCallback(
-    async (email: string, password: string) => {
-      await api.signup(email, password)
-      await login(email, password) // signup doesn't return a token
-    },
-    [login],
-  )
+  const signup = useCallback(async (email: string, password: string) => {
+    const { token } = await api.signup(email, password)
+    tokenStore.set(token)
+  }, [])
+
+  const logout = useCallback(async () => {
+    await api.logout().catch(() => {})
+    clear()
+  }, [clear])
 
   const value = useMemo(
-    () => ({ token, email: decode(token)?.email ?? null, login, signup, logout }),
-    [token, login, signup, logout],
+    () => ({ token, email: decode(token)?.email ?? null, restoring, login, signup, logout, clear }),
+    [token, restoring, login, signup, logout, clear],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -6,11 +6,11 @@ import { MonitorFormModal } from '@/components/MonitorFormModal'
 import { LineChart, UptimeBars } from '@/components/ui/charts'
 import { Menu, MenuItem, useToast } from '@/components/ui/overlay'
 import { Button, Card, CardHeader, Empty, ErrorNote, MethodBadge, Pill, Segmented, Skeleton, Stat, StatRow, StatusPill, type Tone } from '@/components/ui/ui'
-import { useIncidents, useMonitor } from '@/hooks/queries'
+import { useIncidents, useMonitor, useMonitorActions, useMonitorStats } from '@/hooks/queries'
 import { useNow } from '@/hooks/useProject'
-import { ago, clock, cn, dateShort, dateTime, duration, intervalLabel, ms, num, outcome, parseExecution, pathOf, pct, splitUrl, type RangeKey } from '@/lib/format'
-import { historyBars, incidentEnd, incidentSeconds, inRange, monitorStats } from '@/lib/stats'
-import type { Incident, MonitorDetail, MonitorResult } from '@/lib/types'
+import { ago, clock, cn, dateShort, dateTime, duration, intervalLabel, ms, num, outcome, parseExecution, pathOf, pct, splitUrl } from '@/lib/format'
+import { historyBars, incidentSeconds } from '@/lib/stats'
+import type { Incident, MonitorDetail, MonitorResult, StatsRange } from '@/lib/types'
 import { useMonitorRowActions } from './Monitors'
 
 const outcomeTone = (o: string): Tone => (o === 'SUCCESS' ? 'up' : o === 'SLOW' ? 'warn' : 'down')
@@ -66,9 +66,9 @@ export default function MonitorDetailPage() {
         }
       />
       <Content>
-        <div className="flex items-start gap-4">
+        <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0">
-            <h1 className="flex items-center gap-3 font-mono text-[19px] font-medium tracking-[-.01em]">
+            <h1 className="flex min-w-0 items-center gap-3 font-mono text-[16px] font-medium tracking-[-.01em] sm:text-[19px]">
               <MethodBadge method={m.method} />
               <span className="truncate">
                 <span className="text-muted">{host}</span>
@@ -98,7 +98,7 @@ export default function MonitorDetailPage() {
               </span>
             </div>
           </div>
-          <div className="ml-auto flex flex-none gap-2">
+          <div className="flex flex-none flex-wrap gap-2 lg:ml-auto">
             <Button icon={Zap} onClick={() => actions.test(m)}>
               Run check now
             </Button>
@@ -133,7 +133,7 @@ export default function MonitorDetailPage() {
           </div>
         </div>
 
-        <div className="-mt-1 flex gap-[22px] border-b border-line" role="tablist">
+        <div className="-mt-1 flex gap-[22px] overflow-x-auto border-b border-line" role="tablist">
           {[
             ['overview', 'Overview'],
             ['incidents', 'Incidents', incidents.filter((i) => i.status === 'ONGOING').length],
@@ -153,7 +153,7 @@ export default function MonitorDetailPage() {
           ))}
         </div>
 
-        {tab === 'overview' && <OverviewTab m={m} incidents={incidents} now={now} onOpenLogs={() => setTab('logs')} />}
+        {tab === 'overview' && <OverviewTab m={m} onOpenLogs={() => setTab('logs')} />}
         {tab === 'incidents' && <IncidentsTab incidents={incidents} now={now} />}
         {tab === 'logs' && <LogsTab m={m} />}
         {tab === 'settings' && <SettingsTab m={m} onEdit={() => setEditing(true)} onDelete={() => actions.remove(m, () => navigate('/app/monitors'))} />}
@@ -164,110 +164,128 @@ export default function MonitorDetailPage() {
   )
 }
 
-function OverviewTab({ m, incidents, now, onOpenLogs }: { m: MonitorDetail; incidents: Incident[]; now: number; onOpenLogs: () => void }) {
-  const [range, setRange] = useState<RangeKey>('24h')
-  const day = inRange(m.results, '24h', now)
-  const s = monitorStats(day)
-  const recent = monitorStats(inRange(m.results, '1h', now))
-  const chartResults = useMemo(() => inRange(m.results, range, now).slice().reverse(), [m.results, range, now])
-  const month = incidents.filter((i) => now - new Date(i.startedAt).getTime() < 30 * 86400e3)
-  const longest = month.reduce<Incident | null>((a, i) => (!a || incidentSeconds(i, now) > incidentSeconds(a, now) ? i : a), null)
-  const avgInc = month.length ? month.reduce((n, i) => n + incidentSeconds(i, now), 0) / month.length : 0
+function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => void }) {
+  const [range, setRange] = useState<StatsRange>('24h')
+  const { data: day } = useMonitorStats(m.id, '24h')
+  const { data: chart, isFetching } = useMonitorStats(m.id, range)
+  const { data: month } = useMonitorStats(m.id, '30d')
+  const now = useNow(30_000)
 
-  // Contiguous failed checks → red bands
+  // Buckets with failures → red bands
+  const points = useMemo(() => (chart?.series ?? []).map((p) => ({ ...p, t: new Date(p.t).getTime() })), [chart])
   const bands = useMemo(() => {
-    const out: [number, number][] = []
-    let start: number | null = null
-    chartResults.forEach((r, i) => {
-      const t = new Date(r.checkedAt).getTime()
-      if (!r.success && start == null) start = t
-      if ((r.success || i === chartResults.length - 1) && start != null) {
-        out.push([start, r.success ? t : t + 1])
-        start = null
-      }
-    })
-    return out
-  }, [chartResults])
-
-  const codes = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const r of day) map.set(r.statusCode == null ? '—' : String(r.statusCode), (map.get(r.statusCode == null ? '—' : String(r.statusCode)) ?? 0) + 1)
-    return [...map.entries()].sort((a, b) => b[1] - a[1])
-  }, [day])
+    if (points.length < 2) return []
+    const half = (points[1].t - points[0].t) / 2
+    return points.filter((p) => p.failed > 0).map((p) => [p.t - half, p.t + half] as [number, number])
+  }, [points])
 
   const allBars = historyBars(m.results, 120)
   const failedBars = allBars.filter((b) => b === 'down').length
+  const codesTotal = (day?.statusCodes ?? []).reduce((n, c) => n + c.count, 0)
+  const lastHour = m.results.filter((r) => now - new Date(r.checkedAt).getTime() < 3600e3).map((r) => r.responseTime)
+  const lastHourP50 = lastHour.length ? [...lastHour].sort((a, b) => a - b)[Math.ceil(lastHour.length / 2) - 1] : null
+  const longest = month?.incidents.longest
+  const spanMs = points.length > 1 ? points[points.length - 1].t - points[0].t : 0
+  const xLabel = (x: number) =>
+    spanMs > 2 * 86400e3 ? new Date(x).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : clock(new Date(x).toISOString(), spanMs < 600e3)
 
   return (
     <>
-      <StatRow>
-        <Stat label="Uptime · 24h" value={s.uptime == null ? '—' : pct(s.uptime).replace('%', '')} unit={s.uptime == null ? undefined : '%'} valueTone={s.uptime != null && s.uptime < 99 ? 'down' : undefined} sub={`${num(s.failed)} failed of ${num(s.total)} checks`} />
-        <Stat
-          label="Response · p50"
-          value={s.p50 == null ? '—' : num(s.p50)}
-          unit={s.p50 == null ? undefined : 'ms'}
-          sub={recent.p50 != null && s.p50 != null ? `${recent.p50 >= s.p50 ? '+' : '−'}${num(Math.abs(recent.p50 - s.p50))}ms last hour` : 'no checks in the last hour'}
-          subTone={recent.p50 != null && s.p50 != null ? (recent.p50 > s.p50 * 1.2 ? 'bad' : recent.p50 < s.p50 ? 'good' : 'flat') : 'flat'}
-        />
-        <Stat
-          label="Response · p95"
-          value={s.p95 == null ? '—' : s.p95 >= 1000 ? (s.p95 / 1000).toFixed(1) : num(s.p95)}
-          unit={s.p95 == null ? undefined : s.p95 >= 1000 ? 's' : 'ms'}
-          sub={`slowest ${ms(Math.max(0, ...day.map((r) => r.responseTime)))}`}
-          subTone={day.some((r) => r.responseTime >= 9900) ? 'bad' : 'flat'}
-        />
-        <Stat
-          label="Incidents · 30d"
-          value={month.length}
-          unit={month.length ? `avg ${duration(avgInc)}` : undefined}
-          sub={longest ? `longest ${duration(incidentSeconds(longest, now))} · ${dateShort(longest.startedAt)}` : 'none in 30 days'}
-        />
-      </StatRow>
+      {!day ? (
+        <Skeleton className="h-[106px]" />
+      ) : (
+        <StatRow>
+          <Stat
+            label="Uptime · 24h"
+            value={day.uptime == null ? '—' : pct(day.uptime).replace('%', '')}
+            unit={day.uptime == null ? undefined : '%'}
+            valueTone={day.uptime != null && day.uptime < 99 ? 'down' : undefined}
+            sub={`${num(day.failed)} failed of ${num(day.total)} checks`}
+          />
+          <Stat
+            label="Response · p50"
+            value={day.p50 == null ? '—' : num(day.p50)}
+            unit={day.p50 == null ? undefined : 'ms'}
+            sub={lastHourP50 != null && day.p50 != null ? `${lastHourP50 >= day.p50 ? '+' : '−'}${num(Math.abs(lastHourP50 - day.p50))}ms last hour` : 'no checks in the last hour'}
+            subTone={lastHourP50 != null && day.p50 != null ? (lastHourP50 > day.p50 * 1.2 ? 'bad' : lastHourP50 < day.p50 ? 'good' : 'flat') : 'flat'}
+          />
+          <Stat
+            label="Response · p95"
+            value={day.p95 == null ? '—' : day.p95 >= 1000 ? (day.p95 / 1000).toFixed(1) : num(day.p95)}
+            unit={day.p95 == null ? undefined : day.p95 >= 1000 ? 's' : 'ms'}
+            sub={day.max == null ? 'no checks' : `slowest ${ms(day.max)}`}
+            subTone={(day.max ?? 0) >= m.timeout - 100 ? 'bad' : 'flat'}
+          />
+          <Stat
+            label="Incidents · 30d"
+            value={month?.incidents.count ?? '—'}
+            unit={month?.incidents.mttr != null ? `avg ${duration(month.incidents.mttr)}` : undefined}
+            sub={longest ? `longest ${duration(longest.duration)} · ${dateShort(longest.startedAt)}` : 'none in 30 days'}
+          />
+        </StatRow>
+      )}
 
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-5">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <CardHeader
             title="Response time"
-            sub={`per check · last ${range}`}
-            right={<Segmented size="sm" options={['1h', '24h', '7d'] as const} value={range as '1h' | '24h' | '7d'} onChange={setRange} />}
+            sub={<span className="hidden sm:inline">p50 / p95 · last {range}</span>}
+            right={<Segmented size="sm" options={['1h', '24h', '7d', '30d'] as const} value={range} onChange={setRange} />}
           />
-          <div className="pt-3.5 pr-2 pb-1.5">
-            {chartResults.length < 2 ? (
-              <Empty title="Not enough checks yet" desc="The chart fills in as the worker runs checks." />
+          <div className={cn('pt-3.5 pr-2 pb-1.5 transition-opacity', isFetching && !chart && 'opacity-50')}>
+            {!chart ? (
+              <Skeleton className="mx-4 h-[300px]" />
+            ) : chart.total === 0 ? (
+              <Empty title="No checks in this range" desc="The chart fills in as the worker runs checks." />
             ) : (
               <LineChart
                 height={300}
-                xs={chartResults.map((r) => new Date(r.checkedAt).getTime())}
-                series={[{ key: 'rt', label: 'Response', values: chartResults.map((r) => r.responseTime), color: 'var(--color-fg)', fill: true }]}
+                xs={points.map((p) => p.t)}
+                series={[
+                  { key: 'p95', label: 'p95', values: points.map((p) => p.p95), color: 'var(--color-faint)', dash: '3 3', width: 1.2 },
+                  { key: 'p50', label: 'p50', values: points.map((p) => p.p50), color: 'var(--color-fg)', fill: true },
+                ]}
                 bands={bands}
-                xLabel={(x) => clock(new Date(x).toISOString(), new Date(chartResults[chartResults.length - 1].checkedAt).getTime() - new Date(chartResults[0].checkedAt).getTime() < 600e3)}
-                tooltip={(i) => <CheckTip r={chartResults[i]} />}
+                xLabel={xLabel}
+                tooltip={(i) => {
+                  const p = points[i]
+                  return (
+                    <>
+                      <div className="font-mono text-[10.5px] text-muted">
+                        {xLabel(p.t)} · {p.count} check{p.count === 1 ? '' : 's'}
+                        {p.failed > 0 && <span className="text-down"> · {p.failed} failed</span>}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[13px]">p50 {ms(p.p50)}</div>
+                      <div className="font-mono text-[11px] text-muted">p95 {ms(p.p95)}</div>
+                    </>
+                  )
+                }}
               />
             )}
           </div>
           <div className="px-4 pt-0.5 pb-4">
             <UptimeBars bars={allBars} height={14} />
             <div className="mt-1.5 flex justify-between font-mono text-[10.5px] text-faint">
-              <span>{Math.min(120, m.results.length)} checks</span>
+              <span>last {Math.min(120, m.results.length)} checks</span>
               {failedBars > 0 && <span className="text-down">● {failedBars} failed</span>}
             </div>
           </div>
         </Card>
 
-        <div className="flex flex-col gap-5">
+        <div className="grid gap-5 md:grid-cols-2 xl:flex xl:flex-col">
           <Card>
             <CardHeader title="Status codes" right={<span className="text-xs text-muted">24h</span>} />
             <div className="flex flex-col gap-3 p-4">
-              {codes.length === 0 && <span className="text-muted">No checks in the last 24h</span>}
-              {codes.map(([code, n]) => {
-                const ok = code !== '—' && Number(code) < 400
+              {!day?.statusCodes.length && <span className="text-muted">No checks in the last 24h</span>}
+              {day?.statusCodes.map(({ code, count }) => {
+                const ok = code != null && code < 400
                 return (
-                  <div key={code} className="grid grid-cols-[46px_1fr_52px] items-center gap-2.5 text-xs">
-                    <Pill tone={code === '—' ? 'idle' : ok ? 'up' : 'down'}>{code}</Pill>
+                  <div key={String(code)} className="grid grid-cols-[46px_1fr_52px] items-center gap-2.5 text-xs">
+                    <Pill tone={code == null ? 'idle' : ok ? 'up' : 'down'}>{code ?? '—'}</Pill>
                     <div className="h-1.5 overflow-hidden rounded-[3px] bg-line">
-                      <i className={cn('block h-full rounded-[3px]', code === '—' ? 'bg-idle' : ok ? 'bg-up' : 'bg-down')} style={{ width: `${Math.max(1, (n / day.length) * 100)}%` }} />
+                      <i className={cn('block h-full rounded-[3px]', code == null ? 'bg-idle' : ok ? 'bg-up' : 'bg-down')} style={{ width: `${Math.max(1, (count / codesTotal) * 100)}%` }} />
                     </div>
-                    <span className="tabular text-right font-mono">{num(n)}</span>
+                    <span className="tabular text-right font-mono">{num(count)}</span>
                   </div>
                 )
               })}
@@ -275,13 +293,27 @@ function OverviewTab({ m, incidents, now, onOpenLogs }: { m: MonitorDetail; inci
           </Card>
           <Card>
             <CardHeader title="Configuration" />
-            <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 p-4 text-[12.5px]">
+            <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2.5 p-4 text-[12.5px]">
               <dt className="text-muted">Method</dt>
               <dd className="font-mono text-xs">{m.method}</dd>
               <dt className="text-muted">Interval</dt>
               <dd className="font-mono text-xs">{m.interval} seconds</dd>
               <dt className="text-muted">Expected</dt>
-              <dd className="font-mono text-xs">2xx–3xx within 10s</dd>
+              <dd className="font-mono text-xs">
+                {m.expectedStatus ?? '2xx–3xx'} within {m.timeout / 1000}s
+              </dd>
+              {m.headers && (
+                <>
+                  <dt className="text-muted">Headers</dt>
+                  <dd className="truncate font-mono text-xs">{Object.keys(m.headers).join(', ')}</dd>
+                </>
+              )}
+              {m.body && (
+                <>
+                  <dt className="text-muted">Body</dt>
+                  <dd className="font-mono text-xs">{num(new TextEncoder().encode(m.body).length)} bytes</dd>
+                </>
+              )}
               <dt className="text-muted">Created</dt>
               <dd className="font-mono text-xs">{new Date(m.createdAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</dd>
               <dt className="text-muted">Monitor ID</dt>
@@ -296,7 +328,7 @@ function OverviewTab({ m, incidents, now, onOpenLogs }: { m: MonitorDetail; inci
         </div>
       </div>
 
-      <Card>
+      <Card className="overflow-x-auto">
         <CardHeader
           title="Recent checks"
           right={
@@ -307,17 +339,6 @@ function OverviewTab({ m, incidents, now, onOpenLogs }: { m: MonitorDetail; inci
         />
         <ChecksTable results={m.results.slice(0, 8)} logs={m.logs} />
       </Card>
-    </>
-  )
-}
-
-function CheckTip({ r }: { r: MonitorResult }) {
-  return (
-    <>
-      <div className="font-mono text-[10.5px] text-muted">
-        {clock(r.checkedAt, true)} · {r.statusCode ?? 'no response'}
-      </div>
-      <div className={cn('mt-0.5 font-mono text-[13px]', r.success ? 'text-fg' : 'text-down')}>{ms(r.responseTime)}</div>
     </>
   )
 }
@@ -358,10 +379,12 @@ function ChecksTable({ results, logs }: { results: MonitorResult[]; logs: Monito
 }
 
 function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }) {
+  const { acknowledgeIncident, resolveIncident } = useMonitorActions()
+  const toast = useToast()
   if (!incidents.length) return <Card><Empty icon={TriangleAlert} title="No incidents" desc="This monitor hasn't failed a check yet." /></Card>
   return (
-    <Card className="overflow-hidden">
-      <table className="tbl">
+    <Card className="overflow-x-auto">
+      <table className="tbl min-w-[760px]">
         <thead>
           <tr>
             <th>Status</th>
@@ -369,6 +392,7 @@ function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }
             <th>Started</th>
             <th>Resolved</th>
             <th className="text-right">Duration</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -376,6 +400,7 @@ function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }
             <tr key={i.id}>
               <td>
                 <Pill tone={i.status === 'ONGOING' ? 'down' : 'up'}>{i.status}</Pill>
+                {i.status === 'ONGOING' && i.acknowledgedAt && <div className="mt-1 font-mono text-[10.5px] text-warn" title={i.acknowledgedBy ?? undefined}>ACKNOWLEDGED</div>}
               </td>
               <td className="max-w-0 truncate text-fg-2">
                 <Link to={`/app/incidents?id=${i.id}`} className="hover:text-fg">
@@ -385,7 +410,21 @@ function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }
               <td className="font-mono text-muted">{dateTime(i.startedAt)}</td>
               <td className="font-mono text-muted">{i.resolvedAt ? dateTime(i.resolvedAt) : '—'}</td>
               <td className={cn('tabular text-right font-mono', i.status === 'ONGOING' ? 'text-down' : 'text-fg-2')}>
-                {duration(i.duration ?? (incidentEnd(i, now) - new Date(i.startedAt).getTime()) / 1000)}
+                {duration(incidentSeconds(i, now))}
+              </td>
+              <td className="pl-0">
+                {i.status === 'ONGOING' && (
+                  <div className="flex justify-end gap-1.5">
+                    {!i.acknowledgedAt && (
+                      <Button size="sm" onClick={() => acknowledgeIncident.mutateAsync(i.id).then(() => toast('Incident acknowledged'), (e) => toast(e.message, 'down'))}>
+                        Acknowledge
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={() => resolveIncident.mutateAsync(i.id).then(() => toast('Incident resolved'), (e) => toast(e.message, 'down'))}>
+                      Resolve
+                    </Button>
+                  </div>
+                )}
               </td>
             </tr>
           ))}
@@ -398,8 +437,8 @@ function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }
 function LogsTab({ m }: { m: MonitorDetail }) {
   if (!m.logs.length) return <Card><Empty title="No logs yet" desc="Each scheduled check writes a log entry." /></Card>
   return (
-    <Card className="overflow-hidden">
-      <table className="tbl compact">
+    <Card className="overflow-x-auto">
+      <table className="tbl compact min-w-[720px]">
         <thead>
           <tr>
             <th>Timestamp</th>
@@ -451,6 +490,20 @@ function SettingsTab({ m, onEdit, onDelete }: { m: MonitorDetail; onEdit: () => 
           <dd className="font-mono text-xs">
             {intervalLabel(m.interval)} ({m.interval}s)
           </dd>
+          <dt className="text-muted">Timeout</dt>
+          <dd className="font-mono text-xs">{num(m.timeout)} ms</dd>
+          <dt className="text-muted">Expected status</dt>
+          <dd className="font-mono text-xs">{m.expectedStatus ?? '200–399 (default)'}</dd>
+          <dt className="text-muted">Headers</dt>
+          <dd className="font-mono text-xs break-all">
+            {m.headers ? Object.keys(m.headers).map((k) => <div key={k}>{k}: <span className="text-faint">••••••</span></div>) : <span className="text-faint">none</span>}
+          </dd>
+          {m.method !== 'GET' && m.method !== 'HEAD' && (
+            <>
+              <dt className="text-muted">Body</dt>
+              <dd className="max-h-32 overflow-auto font-mono text-xs break-all whitespace-pre-wrap text-fg-2">{m.body ?? <span className="text-faint">none</span>}</dd>
+            </>
+          )}
           <dt className="text-muted">Monitor ID</dt>
           <dd className="flex items-center gap-2 font-mono text-xs text-muted">
             {m.id}

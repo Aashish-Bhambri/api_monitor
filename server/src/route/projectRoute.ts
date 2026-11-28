@@ -5,6 +5,7 @@ import {
     deleteProject,
     getProjectById,
     getProjects,
+    getProjectStats,
     updateProject
 } from "../controller/projectController.js";
 import {
@@ -21,6 +22,7 @@ router.use(authenticate);
 router.post("/", createProject);
 router.get("/", getProjects);
 router.get("/:id", getProjectById);
+router.get("/:id/stats", getProjectStats);
 router.put("/:id", updateProject);
 router.patch("/:id", updateProject);
 router.delete("/:id", deleteProject);

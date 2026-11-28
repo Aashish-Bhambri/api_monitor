@@ -190,7 +190,7 @@ export default function ApiTester() {
             e.preventDefault()
             send()
           }}
-          className="grid h-11 grid-cols-[110px_1fr_auto] overflow-hidden rounded-[9px] border border-line-strong bg-canvas focus-within:border-fg"
+          className="grid h-11 grid-cols-[92px_minmax(0,1fr)_auto] overflow-hidden sm:grid-cols-[110px_minmax(0,1fr)_auto] rounded-[9px] border border-line-strong bg-canvas focus-within:border-fg"
         >
           <div className="relative border-r border-line-strong">
             <select aria-label="HTTP method" value={method} onChange={(e) => setMethod(e.target.value as HttpMethod)} className={cn('h-full w-full cursor-pointer appearance-none bg-transparent pl-3 font-mono text-[12.5px] font-semibold outline-none', `text-${method.toLowerCase()}`)}>
@@ -204,11 +204,11 @@ export default function ApiTester() {
           </div>
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/v1/health" className="px-3.5 font-mono text-[13.5px] text-fg outline-none placeholder:text-faint" spellCheck={false} />
           <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!url.trim()} className="m-[5px] h-auto">
-            Send <Kbd className="border-black/20 text-[#444]">Ctrl ↵</Kbd>
+            Send <Kbd className="hidden border-black/20 text-[#444] sm:inline">Ctrl ↵</Kbd>
           </Button>
         </form>
 
-        <div className="grid grid-cols-2 items-start gap-5">
+        <div className="grid items-start gap-5 lg:grid-cols-2">
           <Card className="overflow-hidden">
             <div className="flex gap-[18px] border-b border-line px-4">
               {(

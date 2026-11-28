@@ -16,6 +16,7 @@ if (!connectionString) {
 const safeConnectionString =
   connectionString || "postgres://dummy:dummy@localhost:5432/dummy?sslmode=disable";
 
-const adapter = new PrismaPg({ connectionString: safeConnectionString });
+const poolMax = Number(process.env.DATABASE_POOL_MAX) || undefined;
+const adapter = new PrismaPg({ connectionString: safeConnectionString, ...(poolMax && { max: poolMax }) });
 
 export const prisma = new PrismaClient({ adapter });

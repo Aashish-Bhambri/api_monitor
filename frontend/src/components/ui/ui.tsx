@@ -60,10 +60,10 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 })
 export function Label({ children, right, htmlFor }: { children: ReactNode; right?: ReactNode; htmlFor?: string }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 flex text-xs font-medium text-fg-2">
-      {children}
+    <div className="mb-1.5 flex text-xs font-medium text-fg-2">
+      <label htmlFor={htmlFor}>{children}</label>
       {right && <span className="ml-auto font-normal">{right}</span>}
-    </label>
+    </div>
   )
 }
 export const Hint = ({ children, tone }: { children: ReactNode; tone?: 'down' }) => (
@@ -230,12 +230,8 @@ export function CardHeader({ title, sub, right, className }: { title: ReactNode;
   )
 }
 
-export function StatRow({ children, cols = 4 }: { children: ReactNode; cols?: number }) {
-  return (
-    <div className="grid rounded-lg border border-line bg-surface" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}>
-      {children}
-    </div>
-  )
+export function StatRow({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface lg:grid-cols-4">{children}</div>
 }
 export function Stat({
   label,
@@ -253,7 +249,7 @@ export function Stat({
   valueTone?: 'down'
 }) {
   return (
-    <div className="border-r border-line px-[18px] py-4 last:border-r-0">
+    <div className="min-w-0 border-line px-4 py-4 not-last:border-b odd:border-r sm:px-[18px] lg:border-r lg:not-last:border-b-0 lg:last:border-r-0 [&:nth-child(3)]:border-b-0">
       <div className="flex items-center gap-[7px] text-xs text-muted">{label}</div>
       <div className={cn('tabular mt-2 flex items-baseline gap-1.5 text-[26px] font-medium tracking-[-.03em]', valueTone === 'down' && 'text-down')}>
         {value}
@@ -270,12 +266,12 @@ export function Stat({
 
 export function PageHead({ title, desc, actions }: { title: ReactNode; desc?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex items-end gap-4">
+    <div className="flex flex-wrap items-end gap-4">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-[-.02em]">{title}</h1>
         {desc && <p className="mt-[3px] text-muted">{desc}</p>}
       </div>
-      {actions && <div className="ml-auto flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 sm:ml-auto">{actions}</div>}
     </div>
   )
 }

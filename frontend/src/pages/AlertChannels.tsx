@@ -67,7 +67,7 @@ export default function AlertChannelsPage() {
             />
           </Card>
         ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-5">
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
             <Card>
               {channels.map((c) => {
                 const p = prefs(c)
@@ -77,7 +77,7 @@ export default function AlertChannelsPage() {
                     key={c.id}
                     onClick={() => setParams({ id: c.id })}
                     className={cn(
-                      'grid cursor-pointer grid-cols-[36px_1fr_auto_auto] items-center gap-3.5 border-b border-line p-4 hover:bg-hover/40',
+                      'grid cursor-pointer grid-cols-[36px_1fr_auto] items-center gap-3.5 border-b border-line p-4 hover:bg-hover/40 sm:grid-cols-[36px_1fr_auto_auto]',
                       selected?.id === c.id && 'bg-hover/60',
                       !c.enabled && 'opacity-60',
                     )}
@@ -90,7 +90,7 @@ export default function AlertChannelsPage() {
                         {!c.enabled && ' · disabled'}
                       </div>
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="hidden gap-1.5 sm:flex">
                       {p.onDown && <Pill tone="down">DOWN</Pill>}
                       {p.onRecovery && <Pill tone="up">RECOVERY</Pill>}
                       {p.onSlow && <Pill tone="warn">SLOW</Pill>}

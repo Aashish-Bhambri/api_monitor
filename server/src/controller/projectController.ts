@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { prisma } from "../db/db.js";
 import type { AuthRequest } from "../middleware/authMiddleware.js";
 import { removeMonitorSchedule } from "../queues/monitorScheduler.js";
+import { isRange, projectStats } from "../services/stats.js";
 
 export const createProject = async (req: AuthRequest, res: Response) => {
     try {
@@ -245,5 +246,20 @@ export const deleteProject = async (req: AuthRequest, res: Response) => {
             success: false,
             message: "Failed to delete project",
         });
+    }
+};
+
+// GET /api/projects/:id/stats?range=1h|24h|7d|30d — aggregate uptime, percentiles and a time series, computed in Postgres
+export const getProjectStats = async (req: AuthRequest, res: Response) => {
+    try {
+        if (typeof req.userId !== "number") return res.status(401).json({ success: false, message: "Unauthorized" });
+        const range = req.query.range ?? "24h";
+        if (!isRange(range)) return res.status(400).json({ success: false, message: "range must be one of 1h, 24h, 7d, 30d" });
+        const project = await prisma.project.findFirst({ where: { id: String(req.params.id), userId: req.userId } });
+        if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+        return res.status(200).json({ success: true, stats: await projectStats(project.id, range) });
+    } catch (error) {
+        console.error("Project stats error:", error);
+        return res.status(500).json({ success: false, message: "Server error" });
     }
 };

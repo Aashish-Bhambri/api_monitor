@@ -12,11 +12,42 @@ datasource db {
 }
 
 model User {
-  id        Int       @id @default(autoincrement())
-  email     String    @unique
-  password  String
-  projects  Project[]
+  id                  Int                  @id @default(autoincrement())
+  email               String               @unique
+  password            String
+  projects            Project[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  passwordChangedAt   DateTime?
+  createdAt           DateTime             @default(now())
+}
+
+// Long-lived session tokens (stored hashed). Rotated on every refresh.
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// One-time password reset links (stored hashed), valid for 1 hour.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Project {
@@ -32,26 +63,30 @@ model Project {
 }
 
 model Monitor {
-  id        String          @id @default(cuid())
-  projectId String
-  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  url       String
-  method    HttpMethod      @default(GET)
-  interval  Int             @default(60)
-  status    MonitorStatus   @default(PENDING)
-  results   MonitorResult[]
-  incidents Incident[]
-  logs      MonitorLog[]
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  id             String          @id @default(cuid())
+  projectId      String
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  url            String
+  method         HttpMethod      @default(GET)
+  interval       Int             @default(60)
+  timeout        Int             @default(10000) // ms, 1000–30000
+  expectedStatus String? // e.g. "200", "200-299", "2xx,301"; null = 200–399
+  headers        Json? // { "Authorization": "Bearer …" }
+  body           String? // request body for POST/PUT/PATCH/DELETE
+  status         MonitorStatus   @default(PENDING)
+  results        MonitorResult[]
+  incidents      Incident[]
+  logs           MonitorLog[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 }
 
 model MonitorResult {
   id           String   @id @default(cuid())
   monitorId    String
   monitor      Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  responseTime Int      // Response time in milliseconds
-  statusCode   Int?     // Nullable in case the request times out or fails to connect
+  responseTime Int // Response time in milliseconds
+  statusCode   Int? // Nullable in case the request times out or fails to connect
   success      Boolean
   checkedAt    DateTime @default(now())
 
@@ -59,14 +94,16 @@ model MonitorResult {
 }
 
 model Incident {
-  id          String         @id @default(cuid())
-  monitorId   String
-  monitor     Monitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  startedAt   DateTime       @default(now()) // Failure start timestamp
-  resolvedAt  DateTime?      // Recovery timestamp (null while ongoing)
-  duration    Int?           // Duration in seconds, calculated upon recovery
-  status      IncidentStatus @default(ONGOING)
-  cause       String?        // Optional summary of the failure reason
+  id             String         @id @default(cuid())
+  monitorId      String
+  monitor        Monitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  startedAt      DateTime       @default(now()) // Failure start timestamp
+  resolvedAt     DateTime? // Recovery timestamp (null while ongoing)
+  duration       Int? // Duration in seconds, calculated upon recovery
+  status         IncidentStatus @default(ONGOING)
+  cause          String? // Optional summary of the failure reason
+  acknowledgedAt DateTime? // someone is looking at it (does not resolve)
+  acknowledgedBy String? // email of the user who acknowledged
 
   @@index([monitorId, status])
 }
@@ -75,9 +112,9 @@ model MonitorLog {
   id              String   @id @default(cuid())
   monitorId       String
   monitor         Monitor  @relation(fields: [monitorId], references: [id], onDelete: Cascade)
-  requestDetails  Json?    // Stores headers, payload, or query params
-  error           String?  // Error message or stack trace if failed
-  executionResult String   // Summary outcome (e.g., "SUCCESS", "TIMEOUT", "DNS_ERROR")
+  requestDetails  Json? // Stores headers, payload, or query params
+  error           String? // Error message or stack trace if failed
+  executionResult String // Summary outcome (e.g., "SUCCESS", "TIMEOUT", "DNS_ERROR")
   createdAt       DateTime @default(now())
 
   @@index([monitorId, createdAt])
@@ -88,8 +125,8 @@ model AlertChannel {
   projectId   String
   project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   type        AlertChannelType
-  destination String           // Email address or Slack webhook URL
-  preferences Json?            // Notification rules (e.g., notify on down, recovery, threshold)
+  destination String // Email address or Slack webhook URL
+  preferences Json? // Notification rules (e.g., notify on down, recovery, threshold)
   enabled     Boolean          @default(true)
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
