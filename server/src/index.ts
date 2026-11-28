@@ -12,8 +12,13 @@ app.use(express.json());
 
 // Allow client origin or fallback to allow all during development
 const clientUrl = process.env.CLIENT_URL;
+const clientUrl2 = process.env.CLIENT_URL_2;
+
+const allowedOrigins = [clientUrl, clientUrl2].filter(
+  (origin): origin is string => Boolean(origin)
+);
 app.use(cors({
-  origin: clientUrl ? [clientUrl.replace(/\/$/, ''), 'http://localhost:5173'] : true,
+  origin: allowedOrigins ,
   credentials: true
 }));
 
