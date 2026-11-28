@@ -245,11 +245,17 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
             res.status(400).json({ success: false, message: "This reset link is invalid or has expired. Request a new one." });
             return;
         }
-        await prisma.$transaction([
-            prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
-            prisma.passwordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: new Date() } }),
-            prisma.user.update({ where: { id: row.userId }, data: { password: await hash(password), passwordChangedAt: new Date() } }),
-        ]);
+        const passwordHash = await hash(password);
+        // Atomic: the token is consumed only if the password actually changes.
+        // Longer maxWait than Prisma's 2s default — hosted databases can be slow to hand out a connection.
+        await prisma.$transaction(
+            [
+                prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
+                prisma.passwordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: new Date() } }),
+                prisma.user.update({ where: { id: row.userId }, data: { password: passwordHash, passwordChangedAt: new Date() } }),
+            ],
+            { maxWait: 10_000, timeout: 15_000 },
+        );
         await revokeAllSessions(row.userId);
         res.status(200).json({ success: true, message: "Password updated. You can sign in now." });
     } catch (error) {

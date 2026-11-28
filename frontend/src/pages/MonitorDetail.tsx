@@ -90,7 +90,7 @@ export default function MonitorDetailPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <Globe />
-                Timeout 10s
+                Timeout {m.timeout / 1000}s
               </span>
               <span className="flex items-center gap-1.5">
                 <Folder />

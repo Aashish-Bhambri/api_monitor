@@ -137,6 +137,8 @@ export function LineChart({
     setHover(bd === Infinity ? null : best)
   }
 
+  // ~1 label per 90px so labels never collide on narrow screens
+  const xTicks = Math.max(2, Math.min(ticks, Math.floor(iw / 90)))
   const primary = series[series.length - 1]
   const hv = hover != null ? primary.values[hover] : null
 
@@ -178,11 +180,11 @@ export function LineChart({
             )
           })}
           {xs.length > 1 &&
-            Array.from({ length: ticks + 1 }, (_, i) => {
-              const x = x0 + ((x1 - x0) * i) / ticks
+            Array.from({ length: xTicks + 1 }, (_, i) => {
+              const x = x0 + ((x1 - x0) * i) / xTicks
               return (
-                <text key={i} x={X(x)} y={height - 6} textAnchor={i === 0 ? 'start' : i === ticks ? 'end' : 'middle'} fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
-                  {i === ticks ? 'now' : xLabel(x)}
+                <text key={i} x={X(x)} y={height - 6} textAnchor={i === 0 ? 'start' : i === xTicks ? 'end' : 'middle'} fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+                  {i === xTicks ? 'now' : xLabel(x)}
                 </text>
               )
             })}

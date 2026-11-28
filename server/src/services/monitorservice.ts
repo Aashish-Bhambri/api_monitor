@@ -58,7 +58,9 @@ export const runMonitorCheck = async (monitorId: string, opts: { force?: boolean
     const result = await executeMonitor(monitor);
     const now = new Date();
 
-    await prisma.$transaction([
+    // Independent writes — no transaction. A batch transaction must grab a connection within
+    // Prisma's 2s start limit, which fails (P2028) on a busy, high-latency hosted database.
+    await Promise.all([
         prisma.monitorResult.create({
             data: {
                 monitorId: monitor.id,

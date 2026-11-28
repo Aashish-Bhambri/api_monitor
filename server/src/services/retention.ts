@@ -20,13 +20,14 @@ export async function runRetention(now = new Date()) {
     const cutoff = new Date(now.getTime() - retentionDays() * DAY);
     const incidentCutoff = new Date(now.getTime() - incidentRetentionDays() * DAY);
 
-    const [results, logs, incidents, refreshTokens, resetTokens] = await prisma.$transaction([
-        prisma.monitorResult.deleteMany({ where: { checkedAt: { lt: cutoff } } }),
-        prisma.monitorLog.deleteMany({ where: { createdAt: { lt: cutoff } } }),
-        prisma.incident.deleteMany({ where: { status: "RESOLVED", resolvedAt: { lt: incidentCutoff } } }),
-        prisma.refreshToken.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: new Date(now.getTime() - 7 * DAY) } }] } }),
-        prisma.passwordResetToken.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }] } }),
-    ]);
+    // Sequential, no transaction: each delete stands alone, and big deletes shouldn't hold one long transaction.
+    const results = await prisma.monitorResult.deleteMany({ where: { checkedAt: { lt: cutoff } } });
+    const logs = await prisma.monitorLog.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    const incidents = await prisma.incident.deleteMany({ where: { status: "RESOLVED", resolvedAt: { lt: incidentCutoff } } });
+    const refreshTokens = await prisma.refreshToken.deleteMany({
+        where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: new Date(now.getTime() - 7 * DAY) } }] },
+    });
+    const resetTokens = await prisma.passwordResetToken.deleteMany({ where: { OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }] } });
 
     const summary = {
         cutoff: cutoff.toISOString(),
