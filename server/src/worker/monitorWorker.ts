@@ -1,11 +1,13 @@
 import { Worker } from "bullmq";
 import * as Sentry from "@sentry/node";
 import { redisOptions } from "../queues/redisConnection.js";
-import { getMaintenanceQueue, MAINTENANCE_QUEUE, MONITOR_QUEUE, type MonitorJobData } from "../queues/monitorQueue.js";
+import { getMaintenanceQueue, getMonitorQueue, MAINTENANCE_QUEUE, MONITOR_QUEUE, type MonitorJobData } from "../queues/monitorQueue.js";
+import { syncSchedules } from "../queues/syncSchedules.js";
 import { runMonitorCheck } from "../services/monitorservice.js";
 import { runRetention } from "../services/retention.js";
 
 let started: Worker[] | null = null;
+let syncTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
  * Starts the check worker and the daily maintenance worker.
@@ -57,12 +59,31 @@ export function startWorkers(): Worker[] {
         ?.upsertJobScheduler("retention-daily", { pattern: "15 3 * * *", tz: "UTC" }, { name: "retention" })
         .catch((err) => console.warn("Could not schedule retention job:", err.message));
 
-    console.log("Workers started: monitor checks + daily retention");
+    // Keep Redis schedules in line with the database: on start, then every 5 minutes. This picks up
+    // monitors created/resumed/paused through an API that couldn't schedule them (e.g. on Vercel).
+    const runSync = () => {
+        const queue = getMonitorQueue();
+        if (!queue) return;
+        syncSchedules(queue)
+            .then((r) => {
+                if (r.added || r.updated || r.removed) console.log("Schedules synced:", r);
+            })
+            .catch((err) => {
+                console.warn("Schedule sync failed:", err.message);
+                Sentry.captureException(err, { tags: { task: "sync-schedules" } });
+            });
+    };
+    runSync();
+    syncTimer = setInterval(runSync, 5 * 60_000);
+
+    console.log("Workers started: monitor checks + daily retention + schedule sync");
     started = [checks, maintenance];
     return started;
 }
 
 export async function stopWorkers() {
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = null;
     if (!started) return;
     await Promise.allSettled(started.map((w) => w.close()));
     started = null;

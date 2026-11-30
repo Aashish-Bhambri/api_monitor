@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/overlay'
 import { Button, Card, CardHeader, Dot, Empty, ErrorNote, MethodBadge, PageHead, Segmented, Skeleton, Stat, StatRow, statusTone, Url, type Tone } from '@/components/ui/ui'
 import { useIncidents, useMonitorActions, useMonitors, useProjectStats } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
-import { clock, cn, duration, intervalLabel, ms, num, pathOf, pct, RANGES, whenShort } from '@/lib/format'
+import { clock, cn, dateShort, duration, intervalLabel, ms, num, pathOf, pct, RANGES, whenShort } from '@/lib/format'
 import { historyBars, incidentEnd, incidentSeconds, staleFor } from '@/lib/stats'
 import { StaleChecksBanner } from '@/components/StaleChecksBanner'
 
@@ -167,6 +167,7 @@ export default function Overview() {
                 <LineChart
                   height={250}
                   xs={data.buckets.map((b) => b.t)}
+                  domain={stats ? [new Date(stats.from).getTime(), new Date(stats.to).getTime()] : undefined}
                   series={[
                     { key: 'p95', label: 'p95', values: data.buckets.map((b) => b.p95), color: 'var(--color-faint)', dash: '3 3', width: 1.2 },
                     { key: 'p50', label: 'p50', values: data.buckets.map((b) => b.p50), color: 'var(--color-fg)', fill: true },
@@ -177,7 +178,10 @@ export default function Overview() {
                     const b = data.buckets[i]
                     return (
                       <>
-                        <div className="font-mono text-[10.5px] text-muted">{clock(new Date(b.t).toISOString())} · {b.count} checks</div>
+                        <div className="font-mono text-[10.5px] text-muted">
+                          {range === '7d' || range === '30d' ? `${dateShort(new Date(b.t).toISOString())} ` : ''}
+                          {clock(new Date(b.t).toISOString())} · {b.count} check{b.count === 1 ? '' : 's'}
+                        </div>
                         <div className="mt-0.5 font-mono text-[13px]">p50 {ms(b.p50)}</div>
                         <div className="font-mono text-[11px] text-muted">p95 {ms(b.p95)}</div>
                       </>

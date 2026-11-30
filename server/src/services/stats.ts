@@ -6,6 +6,10 @@ export type RangeKey = keyof typeof RANGES;
 export const isRange = (v: unknown): v is RangeKey => typeof v === "string" && v in RANGES;
 
 const BUCKETS = 72;
+/** At or below this many checks, a single monitor's chart plots every check instead of time buckets. */
+export const RAW_POINT_LIMIT = 150;
+
+export type Resolution = "check" | "bucket";
 
 export interface Summary {
     total: number;
@@ -83,6 +87,22 @@ async function series(monitorIds: string[], from: Date, to: Date): Promise<Serie
     });
 }
 
+/** Every check in the range as its own point (for sparse ranges). */
+async function rawSeries(monitorId: string, from: Date, to: Date): Promise<SeriesPoint[]> {
+    const rows = await prisma.monitorResult.findMany({
+        where: { monitorId, checkedAt: { gte: from, lt: to } },
+        orderBy: { checkedAt: "asc" },
+        select: { checkedAt: true, responseTime: true, success: true },
+    });
+    return rows.map((r) => ({
+        t: r.checkedAt.toISOString(),
+        count: 1,
+        failed: r.success ? 0 : 1,
+        p50: r.responseTime,
+        p95: r.responseTime,
+    }));
+}
+
 async function incidentStats(monitorIds: string[], from: Date, now: Date) {
     if (!monitorIds.length) return { count: 0, open: 0, mttr: null as number | null, longest: null as { id: string; duration: number; startedAt: string } | null };
     const incidents = await prisma.incident.findMany({
@@ -103,17 +123,31 @@ async function incidentStats(monitorIds: string[], from: Date, now: Date) {
 export async function monitorStats(monitorId: string, range: RangeKey, now = new Date()) {
     const from = new Date(now.getTime() - RANGES[range] * 1000);
     const prevFrom = new Date(from.getTime() - RANGES[range] * 1000);
-    const [current, previous, points, codes, incidents] = await Promise.all([
-        summary([monitorId], from, now),
-        summary([monitorId], prevFrom, from),
-        series([monitorId], from, now),
-        prisma.$queryRaw<{ code: number | null; count: number }[]>(Prisma.sql`
+    // Sequential on purpose: one connection per request. Running these in parallel multiplied
+    // connections and hit the hosted database's per-role connection limit.
+    const current = await summary([monitorId], from, now);
+    const previous = await summary([monitorId], prevFrom, from);
+    // Few checks → plot each one, so every range shows the same points on its own time scale.
+    // Many checks → 72 time buckets with p50/p95 per bucket.
+    const resolution: Resolution = current.total <= RAW_POINT_LIMIT ? "check" : "bucket";
+    const points = resolution === "check" ? await rawSeries(monitorId, from, now) : await series([monitorId], from, now);
+    const codes = await prisma.$queryRaw<{ code: number | null; count: number }[]>(Prisma.sql`
             SELECT "statusCode" AS code, count(*)::int AS count FROM "MonitorResult"
             WHERE "monitorId" = ${monitorId} AND "checkedAt" >= ${from} AND "checkedAt" < ${now}
-            GROUP BY 1 ORDER BY 2 DESC`),
-        incidentStats([monitorId], from, now),
-    ]);
-    return { range, from: from.toISOString(), to: now.toISOString(), ...current, previous, series: points, statusCodes: codes, incidents };
+            GROUP BY 1 ORDER BY 2 DESC`);
+    const incidents = await incidentStats([monitorId], from, now);
+    return {
+        range,
+        from: from.toISOString(),
+        to: now.toISOString(),
+        ...current,
+        previous,
+        resolution,
+        bucketSeconds: resolution === "bucket" ? RANGES[range] / BUCKETS : null,
+        series: points,
+        statusCodes: codes,
+        incidents,
+    };
 }
 
 export async function projectStats(projectId: string, range: RangeKey, now = new Date()) {
@@ -136,18 +170,19 @@ export async function projectStats(projectId: string, range: RangeKey, now = new
             GROUP BY 1`)
         : [];
 
-    const [current, previous, points, incidents] = await Promise.all([
-        summary(ids, from, now),
-        summary(ids, prevFrom, from),
-        series(ids, from, now),
-        incidentStats(ids, from, now),
-    ]);
+    // Sequential: one connection per request (see monitorStats).
+    const current = await summary(ids, from, now);
+    const previous = await summary(ids, prevFrom, from);
+    const points = await series(ids, from, now);
+    const incidents = await incidentStats(ids, from, now);
     return {
         range,
         from: from.toISOString(),
         to: now.toISOString(),
         ...current,
         previous,
+        resolution: "bucket" as Resolution,
+        bucketSeconds: RANGES[range] / BUCKETS,
         series: points,
         incidents,
         monitors: Object.fromEntries(perMonitor.map((r) => [String(r.id), toSummary(r)])),

@@ -145,3 +145,29 @@ test('warns when scheduled checks have stopped, and plots sparse data visibly', 
   await page.goto('/app')
   await expect(page.getByText('Scheduled checks have stopped')).toBeVisible()
 })
+
+test('1h, 24h and 7d plot the same individual checks on their own time scale', async ({ page }, testInfo) => {
+  const state = seed()
+  state.refreshCookie = true
+  // The real data behind the bug report: 6 checks within the last ~17 minutes, 4 checks two days ago.
+  const m = state.monitors[0] as { results: Record<string, unknown>[] }
+  const t = Date.now()
+  const recent = [88, 120, 90, 212, 134, 127].map((rt, i) => ({ id: `r${i}`, monitorId: 'm1', responseTime: rt, statusCode: 200, success: true, checkedAt: new Date(t - [2, 3, 4, 63, 67, 1000][i] * 1000).toISOString() }))
+  const old = [32, 64, 120, 124].map((rt, i) => ({ id: `o${i}`, monitorId: 'm1', responseTime: rt, statusCode: 200, success: true, checkedAt: new Date(t - 2 * 86400e3 - i * 1000).toISOString() }))
+  m.results = [...recent, ...old]
+  await mockApi(page, state)
+  await page.goto('/app/monitors/m1')
+
+  const chart = page.getByRole('heading', { name: 'Response time' }).locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]')
+  const dots = chart.locator('svg circle')
+  for (const range of ['1h', '24h'] as const) {
+    await chart.getByRole('tab', { name: range }).click()
+    await expect(chart.getByText(`each check · last ${range}`)).toBeVisible()
+    await expect(dots).toHaveCount(6) // every check is its own point
+    await page.screenshot({ path: testInfo.outputPath(`range-${range}.png`) })
+  }
+  await chart.getByRole('tab', { name: '7d' }).click()
+  await expect(chart.getByText('each check · last 7d')).toBeVisible()
+  await expect(dots).toHaveCount(10)
+  await page.screenshot({ path: testInfo.outputPath('range-7d.png') })
+})

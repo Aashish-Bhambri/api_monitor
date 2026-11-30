@@ -159,7 +159,7 @@ export default function MonitorDetailPage() {
           ))}
         </div>
 
-        {tab === 'overview' && <OverviewTab m={m} onOpenLogs={() => setTab('logs')} />}
+        {tab === 'overview' && <OverviewTab m={m} incidents={incidents} onOpenLogs={() => setTab('logs')} />}
         {tab === 'incidents' && <IncidentsTab incidents={incidents} now={now} />}
         {tab === 'logs' && <LogsTab m={m} />}
         {tab === 'settings' && <SettingsTab m={m} onEdit={() => setEditing(true)} onDelete={() => actions.remove(m, () => navigate('/app/monitors'))} />}
@@ -170,30 +170,44 @@ export default function MonitorDetailPage() {
   )
 }
 
-function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => void }) {
+function OverviewTab({ m, incidents, onOpenLogs }: { m: MonitorDetail; incidents: Incident[]; onOpenLogs: () => void }) {
   const [range, setRange] = useState<StatsRange>('24h')
   const { data: day } = useMonitorStats(m.id, '24h')
-  const { data: chart, isFetching } = useMonitorStats(m.id, range)
-  const { data: month } = useMonitorStats(m.id, '30d')
+  const { data: chart, isPlaceholderData, error: chartError, refetch: refetchChart } = useMonitorStats(m.id, range)
   const now = useNow(30_000)
 
-  // Buckets with failures → red bands
+  // Incidents · 30d from the incident list the page already loaded (no extra stats request)
+  const month = incidents.filter((i) => now - new Date(i.startedAt).getTime() < 30 * 86400e3 || i.status === 'ONGOING')
+  const resolvedMonth = month.filter((i) => i.status === 'RESOLVED')
+  const mttr = resolvedMonth.length ? resolvedMonth.reduce((n, i) => n + incidentSeconds(i, now), 0) / resolvedMonth.length : null
+  const longest = month.reduce<Incident | null>((a, i) => (!a || incidentSeconds(i, now) > incidentSeconds(a, now) ? i : a), null)
+
+  // Sparse ranges come back as one point per check; dense ranges as 72 time buckets.
+  const perCheck = chart?.resolution === 'check'
   const points = useMemo(() => (chart?.series ?? []).map((p) => ({ ...p, t: new Date(p.t).getTime() })), [chart])
+  const domain = useMemo<[number, number] | undefined>(
+    () => (chart ? [new Date(chart.from).getTime(), new Date(chart.to).getTime()] : undefined),
+    [chart],
+  )
   const bands = useMemo(() => {
-    if (points.length < 2) return []
-    const half = (points[1].t - points[0].t) / 2
+    if (!chart || !domain) return []
+    const half = chart.bucketSeconds ? (chart.bucketSeconds * 1000) / 2 : (domain[1] - domain[0]) / 400
     return points.filter((p) => p.failed > 0).map((p) => [p.t - half, p.t + half] as [number, number])
-  }, [points])
+  }, [points, chart, domain])
 
   const allBars = historyBars(m.results, 120)
   const failedBars = allBars.filter((b) => b === 'down').length
   const codesTotal = (day?.statusCodes ?? []).reduce((n, c) => n + c.count, 0)
   const lastHour = m.results.filter((r) => now - new Date(r.checkedAt).getTime() < 3600e3).map((r) => r.responseTime)
   const lastHourP50 = lastHour.length ? [...lastHour].sort((a, b) => a - b)[Math.ceil(lastHour.length / 2) - 1] : null
-  const longest = month?.incidents.longest
-  const spanMs = points.length > 1 ? points[points.length - 1].t - points[0].t : 0
+  const multiDay = range === '7d' || range === '30d'
   const xLabel = (x: number) =>
-    spanMs > 2 * 86400e3 ? new Date(x).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : clock(new Date(x).toISOString(), spanMs < 600e3)
+    multiDay ? new Date(x).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) : clock(new Date(x).toISOString())
+  const pointTime = (t: number) => {
+    const iso = new Date(t).toISOString()
+    if (!perCheck) return multiDay ? `${dateShort(iso)} ${clock(iso)}` : clock(iso)
+    return multiDay ? `${dateShort(iso)} ${clock(iso, true)}` : clock(iso, true)
+  }
 
   return (
     <>
@@ -224,9 +238,9 @@ function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => vo
           />
           <Stat
             label="Incidents · 30d"
-            value={month?.incidents.count ?? '—'}
-            unit={month?.incidents.mttr != null ? `avg ${duration(month.incidents.mttr)}` : undefined}
-            sub={longest ? `longest ${duration(longest.duration)} · ${dateShort(longest.startedAt)}` : 'none in 30 days'}
+            value={month.length}
+            unit={mttr != null ? `avg ${duration(mttr)}` : undefined}
+            sub={longest ? `longest ${duration(incidentSeconds(longest, now))} · ${dateShort(longest.startedAt)}` : 'none in 30 days'}
           />
         </StatRow>
       )}
@@ -235,11 +249,15 @@ function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => vo
         <Card>
           <CardHeader
             title="Response time"
-            sub={<span className="hidden sm:inline">p50 / p95 · last {range}</span>}
+            sub={<span className="hidden sm:inline">{perCheck ? 'each check' : 'p50 / p95'} · last {range}</span>}
             right={<Segmented size="sm" options={['1h', '24h', '7d', '30d'] as const} value={range} onChange={setRange} />}
           />
-          <div className={cn('pt-3.5 pr-2 pb-1.5 transition-opacity', isFetching && !chart && 'opacity-50')}>
-            {!chart ? (
+          <div className={cn('relative pt-3.5 pr-2 pb-1.5 transition-opacity', isPlaceholderData && 'opacity-40')} aria-busy={isPlaceholderData}>
+            {chartError && !chart ? (
+              <div className="px-4 pb-4">
+                <ErrorNote error={chartError} onRetry={refetchChart} />
+              </div>
+            ) : !chart ? (
               <Skeleton className="mx-4 h-[300px]" />
             ) : chart.total === 0 ? (
               <Empty title="No checks in this range" desc="The chart fills in as the worker runs checks." />
@@ -247,18 +265,35 @@ function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => vo
               <LineChart
                 height={300}
                 xs={points.map((p) => p.t)}
-                series={[
-                  { key: 'p95', label: 'p95', values: points.map((p) => p.p95), color: 'var(--color-faint)', dash: '3 3', width: 1.2 },
-                  { key: 'p50', label: 'p50', values: points.map((p) => p.p50), color: 'var(--color-fg)', fill: true },
-                ]}
+                domain={domain}
+                // Per-check mode: a gap of 3+ missed intervals (or 1/24 of the range) means no data — don't bridge it.
+                maxGap={perCheck && domain ? Math.max(3 * m.interval * 1000, (domain[1] - domain[0]) / 24) : undefined}
+                series={
+                  perCheck
+                    ? [{ key: 'rt', label: 'response', values: points.map((p) => p.p50), color: 'var(--color-fg)', fill: true }]
+                    : [
+                        { key: 'p95', label: 'p95', values: points.map((p) => p.p95), color: 'var(--color-faint)', dash: '3 3', width: 1.2 },
+                        { key: 'p50', label: 'p50', values: points.map((p) => p.p50), color: 'var(--color-fg)', fill: true },
+                      ]
+                }
                 bands={bands}
                 xLabel={xLabel}
                 tooltip={(i) => {
                   const p = points[i]
+                  if (perCheck)
+                    return (
+                      <>
+                        <div className="font-mono text-[10.5px] text-muted">{pointTime(p.t)}</div>
+                        <div className={cn('mt-0.5 font-mono text-[13px]', p.failed ? 'text-down' : 'text-fg')}>
+                          {ms(p.p50)}
+                          {p.failed > 0 && ' · failed'}
+                        </div>
+                      </>
+                    )
                   return (
                     <>
                       <div className="font-mono text-[10.5px] text-muted">
-                        {xLabel(p.t)} · {p.count} check{p.count === 1 ? '' : 's'}
+                        {pointTime(p.t)} · {p.count} check{p.count === 1 ? '' : 's'}
                         {p.failed > 0 && <span className="text-down"> · {p.failed} failed</span>}
                       </div>
                       <div className="mt-0.5 font-mono text-[13px]">p50 {ms(p.p50)}</div>

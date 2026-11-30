@@ -161,6 +161,9 @@ export interface MonitorStatsResponse extends StatsSummary {
   from: string
   to: string
   previous: StatsSummary
+  /** "check": every check is its own point (sparse range). "bucket": 72 time buckets. */
+  resolution: 'check' | 'bucket'
+  bucketSeconds: number | null
   series: StatsPoint[]
   statusCodes: { code: number | null; count: number }[]
   incidents: IncidentStats
@@ -171,6 +174,9 @@ export interface ProjectStatsResponse extends StatsSummary {
   from: string
   to: string
   previous: StatsSummary
+  /** "check": every check is its own point (sparse range). "bucket": 72 time buckets. */
+  resolution: 'check' | 'bucket'
+  bucketSeconds: number | null
   series: StatsPoint[]
   incidents: IncidentStats
   monitors: Record<string, StatsSummary>

@@ -2,6 +2,9 @@ import { inject } from "vitest";
 
 // Runs before each test file, before the app (and Prisma) are imported.
 process.env.DATABASE_URL = inject("dbUrl");
+// Pooled URLs take precedence at runtime (src/db/db.ts) — blank them so tests never reach a real database.
+process.env.DATABASE_POOLED_URL = "";
+process.env.STORAGE_DATABASE_URL_POOLED = "";
 process.env.DATABASE_POOL_MAX ??= "1";
 process.env.JWT_SECRET = "test-secret-not-for-production";
 process.env.NODE_ENV = "test";

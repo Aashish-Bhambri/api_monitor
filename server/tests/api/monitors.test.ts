@@ -205,8 +205,11 @@ describe("stats", () => {
         expect(s.uptime).toBeCloseTo(96, 5);
         expect(s.p50).toBe(51); // percentile_cont(0.5) of 1..100 = 50.5 → 51
         expect(s.p95).toBe(95);
-        expect(s.series).toHaveLength(72);
-        expect(s.series.reduce((n: number, b: { count: number }) => n + b.count, 0)).toBe(100);
+        // ≤150 checks → every check is its own point, oldest first
+        expect(s.resolution).toBe("check");
+        expect(s.series).toHaveLength(100);
+        expect(s.series[0].t < s.series[99].t).toBe(true);
+        expect(s.series.filter((p: { failed: number }) => p.failed).length).toBe(4);
         expect(s.statusCodes).toEqual(expect.arrayContaining([{ code: 200, count: 96 }, { code: 503, count: 4 }]));
 
         const week = await request(app).get(`/api/monitors/${monitorId}/stats?range=7d`).set(u.auth);
@@ -219,6 +222,37 @@ describe("stats", () => {
         expect(proj.body.stats.monitors[monitorId].uptime).toBeCloseTo(96, 5);
 
         expect((await request(app).get(`/api/monitors/${monitorId}/stats?range=1y`).set(u.auth)).status).toBe(400);
+    });
+});
+
+describe("stats resolution", () => {
+    it("switches to 72 time buckets when a range has more than 150 checks", async () => {
+        allowLocal();
+        const u = await newUser(app);
+        const p = await newProject(app, u.auth);
+        const m = await request(app).post("/api/monitors").set(u.auth).send({ projectId: p.id, url: `${targetUrl}/ok` });
+        const monitorId = m.body.monitor.id as string;
+        const prisma = await getPrisma();
+        const now = Date.now();
+        await prisma.monitorResult.createMany({
+            data: Array.from({ length: 200 }, (_, i) => ({
+                monitorId,
+                responseTime: 100 + (i % 10),
+                statusCode: 200,
+                success: true,
+                checkedAt: new Date(now - (i + 1) * 5 * 60_000), // every 5 min over ~16.7h
+            })),
+        });
+        const res = await request(app).get(`/api/monitors/${monitorId}/stats?range=24h`).set(u.auth);
+        expect(res.body.stats.resolution).toBe("bucket");
+        expect(res.body.stats.bucketSeconds).toBe(1200);
+        expect(res.body.stats.series).toHaveLength(72);
+        expect(res.body.stats.series.reduce((n: number, b: { count: number }) => n + b.count, 0)).toBe(200);
+
+        // The same monitor over 1h has only 12 checks → per-check points
+        const hour = await request(app).get(`/api/monitors/${monitorId}/stats?range=1h`).set(u.auth);
+        expect(hour.body.stats.resolution).toBe("check");
+        expect(hour.body.stats.series).toHaveLength(hour.body.stats.total);
     });
 });
 

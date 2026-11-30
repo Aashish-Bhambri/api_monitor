@@ -61,6 +61,31 @@ function niceMax(v: number) {
   return step * 4
 }
 
+/* ---------- Time ticks ---------- */
+const MIN = 60_000
+const HOUR = 60 * MIN
+const DAY = 24 * HOUR
+const STEPS = [MIN, 2 * MIN, 5 * MIN, 10 * MIN, 15 * MIN, 30 * MIN, HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 5 * DAY, 7 * DAY]
+
+/** Round, local-time-aligned tick positions (e.g. every 10 min, every 3 h, every day at midnight). */
+export function timeTicks(x0: number, x1: number, maxTicks: number): number[] {
+  const span = x1 - x0
+  if (span <= 0 || maxTicks < 1) return []
+  const step = STEPS.find((st) => span / st <= maxTicks) ?? Math.ceil(span / maxTicks / DAY) * DAY
+  const ticks: number[] = []
+  if (step >= DAY) {
+    const d = new Date(x0)
+    d.setHours(0, 0, 0, 0)
+    if (d.getTime() < x0) d.setDate(d.getDate() + 1)
+    const days = step / DAY
+    for (; d.getTime() <= x1; d.setDate(d.getDate() + days)) ticks.push(d.getTime())
+  } else {
+    const offset = new Date(x0).getTimezoneOffset() * MIN // align to local clock, not UTC
+    for (let t = Math.ceil((x0 - offset) / step) * step + offset; t <= x1; t += step) ticks.push(t)
+  }
+  return ticks
+}
+
 /* ---------- Line chart ---------- */
 export interface Series {
   key: string
@@ -81,6 +106,8 @@ export function LineChart({
   tooltip,
   ticks = 6,
   connectGaps = true,
+  domain,
+  maxGap,
 }: {
   xs: number[] // x positions (timestamps), ascending
   series: Series[]
@@ -92,6 +119,10 @@ export function LineChart({
   ticks?: number
   /** Draw lines across empty buckets instead of breaking them (sparse data stays readable). */
   connectGaps?: boolean
+  /** Fixed x range, e.g. [rangeStart, now]. Defaults to the first/last x value. */
+  domain?: [number, number]
+  /** Break the line between points further apart than this many ms (a period with no checks). */
+  maxGap?: number
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
@@ -101,24 +132,33 @@ export function LineChart({
   const pb = 24
   const iw = Math.max(0, width - pl - pr)
   const ih = height - pt - pb
-  const x0 = xs[0] ?? 0
-  const x1 = xs[xs.length - 1] ?? 1
+  const x0 = domain?.[0] ?? xs[0] ?? 0
+  const x1 = domain?.[1] ?? xs[xs.length - 1] ?? 1
   const yMax = useMemo(() => niceMax(Math.max(0, ...series.flatMap((s) => s.values.filter((v): v is number => v != null)))), [series])
   const X = (x: number) => pl + ((x - x0) / (x1 - x0 || 1)) * iw
   const Y = (v: number) => pt + ih - (Math.min(v, yMax) / yMax) * ih
 
   // Each series → list of segments. With connectGaps, empty buckets are skipped so the line stays
   // continuous; otherwise nulls break it.
+  // maxGap: never draw a line between two points further apart than this (no data in between).
   const segments = series.map((s) => {
     const segs: [number, number][][] = []
     let cur: [number, number][] = []
+    let lastX: number | null = null
     s.values.forEach((v, i) => {
       if (v == null) {
         if (!connectGaps && cur.length) {
           segs.push(cur)
           cur = []
         }
-      } else cur.push([X(xs[i]), Y(v)])
+        return
+      }
+      if (maxGap != null && lastX != null && xs[i] - lastX > maxGap && cur.length) {
+        segs.push(cur)
+        cur = []
+      }
+      cur.push([X(xs[i]), Y(v)])
+      lastX = xs[i]
     })
     if (cur.length) segs.push(cur)
     return segs
@@ -145,8 +185,9 @@ export function LineChart({
     setHover(bd === Infinity ? null : best)
   }
 
-  // ~1 label per 90px so labels never collide on narrow screens
-  const xTicks = Math.max(2, Math.min(ticks, Math.floor(iw / 90)))
+  // ~1 label per 90px so labels never collide on narrow screens; "now" sits at the right edge.
+  const maxLabels = Math.max(2, Math.min(ticks, Math.floor(iw / 90)))
+  const tickXs = timeTicks(x0, x1, maxLabels).filter((t) => X(t) - pl > 24 && pl + iw - X(t) > 44)
   const primary = series[series.length - 1]
   const hv = hover != null ? primary.values[hover] : null
 
@@ -187,15 +228,21 @@ export function LineChart({
               </g>
             )
           })}
-          {xs.length > 1 &&
-            Array.from({ length: xTicks + 1 }, (_, i) => {
-              const x = x0 + ((x1 - x0) * i) / xTicks
-              return (
-                <text key={i} x={X(x)} y={height - 6} textAnchor={i === 0 ? 'start' : i === xTicks ? 'end' : 'middle'} fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
-                  {i === xTicks ? 'now' : xLabel(x)}
-                </text>
-              )
-            })}
+          {x1 > x0 && (
+            <>
+              {tickXs.map((t) => (
+                <g key={t}>
+                  <line x1={X(t)} x2={X(t)} y1={pt + ih} y2={pt + ih + 4} stroke="var(--color-line-strong)" />
+                  <text x={X(t)} y={height - 6} textAnchor="middle" fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+                    {xLabel(t)}
+                  </text>
+                </g>
+              ))}
+              <text x={pl + iw} y={height - 6} textAnchor="end" fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+                now
+              </text>
+            </>
+          )}
           {series.map((s, k) =>
             segments[k].map((pts, j) => (
               <g key={`${s.key}-${j}`}>

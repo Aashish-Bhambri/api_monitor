@@ -138,8 +138,12 @@ export async function mockApi(page: Page, state: MockState = seed()) {
       return json(200, {
         stats: {
           range: url.searchParams.get('range'),
+          from: iso(now() - (RANGE_MS[url.searchParams.get('range') ?? '24h'] ?? 86400e3)),
+          to: iso(now()),
           ...summary(all),
           previous: summary([]),
+          resolution: 'bucket',
+          bucketSeconds: (RANGE_MS[url.searchParams.get('range') ?? '24h'] ?? 86400e3) / 72 / 1000,
           series: series(all),
           incidents: incidentStats,
           monitors: Object.fromEntries(state.monitors.map((m) => [m.id, summary(m.results as Json[])])),
@@ -171,7 +175,26 @@ export async function mockApi(page: Page, state: MockState = seed()) {
       const m = state.monitors.find((x) => x.id === stats[1])!
       const rs = inRange(m.results as Json[], url.searchParams.get('range'))
       const codes = Object.entries(rs.reduce<Record<string, number>>((a, r) => ((a[String(r.statusCode)] = (a[String(r.statusCode)] ?? 0) + 1), a), {})).map(([code, count]) => ({ code: Number(code), count }))
-      return json(200, { stats: { range: url.searchParams.get('range'), ...summary(rs), previous: summary([]), series: series(rs), statusCodes: codes, incidents: incidentStats } })
+      const range = url.searchParams.get('range') ?? '24h'
+      // Like the server: ≤150 checks → one point per check (oldest first); otherwise time buckets.
+      const perCheck = rs.length <= 150
+      const raw = [...rs]
+        .sort((a, b) => String(a.checkedAt).localeCompare(String(b.checkedAt)))
+        .map((r) => ({ t: r.checkedAt, count: 1, failed: r.success ? 0 : 1, p50: r.responseTime, p95: r.responseTime }))
+      return json(200, {
+        stats: {
+          range,
+          from: iso(now() - (RANGE_MS[range] ?? 86400e3)),
+          to: iso(now()),
+          ...summary(rs),
+          previous: summary([]),
+          resolution: perCheck ? 'check' : 'bucket',
+          bucketSeconds: perCheck ? null : (RANGE_MS[range] ?? 86400e3) / 72 / 1000,
+          series: perCheck ? raw : series(rs),
+          statusCodes: codes,
+          incidents: incidentStats,
+        },
+      })
     }
     const one = path.match(/^\/monitors\/([^/]+)$/)
     if (one && method === 'GET') {
