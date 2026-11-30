@@ -9,7 +9,8 @@ import { Button, Card, CardHeader, Empty, ErrorNote, MethodBadge, Pill, Segmente
 import { useIncidents, useMonitor, useMonitorActions, useMonitorStats } from '@/hooks/queries'
 import { useNow } from '@/hooks/useProject'
 import { ago, clock, cn, dateShort, dateTime, duration, intervalLabel, ms, num, outcome, parseExecution, pathOf, pct, splitUrl } from '@/lib/format'
-import { historyBars, incidentSeconds } from '@/lib/stats'
+import { historyBars, incidentSeconds, staleFor } from '@/lib/stats'
+import { StaleChecksBanner } from '@/components/StaleChecksBanner'
 import type { Incident, MonitorDetail, MonitorResult, StatsRange } from '@/lib/types'
 import { useMonitorRowActions } from './Monitors'
 
@@ -132,6 +133,11 @@ export default function MonitorDetailPage() {
             </Menu>
           </div>
         </div>
+
+        {(() => {
+          const stale = staleFor(m, now)
+          return stale ? <StaleChecksBanner count={1} staleSeconds={stale} interval={m.interval} /> : null
+        })()}
 
         <div className="-mt-1 flex gap-[22px] overflow-x-auto border-b border-line" role="tablist">
           {[
@@ -263,10 +269,18 @@ function OverviewTab({ m, onOpenLogs }: { m: MonitorDetail; onOpenLogs: () => vo
               />
             )}
           </div>
+          {chart && chart.total > 0 && chart.total < 3 && (
+            <p className="px-4 pb-2 text-[11.5px] text-faint">
+              Only {chart.total} check{chart.total === 1 ? '' : 's'} in the last {range}. The line fills in as scheduled checks run.
+            </p>
+          )}
           <div className="px-4 pt-0.5 pb-4">
             <UptimeBars bars={allBars} height={14} />
             <div className="mt-1.5 flex justify-between font-mono text-[10.5px] text-faint">
-              <span>last {Math.min(120, m.results.length)} checks</span>
+              <span>
+                last {Math.min(120, m.results.length)} checks
+                {m.results.length > 0 && ` · since ${dateShort(m.results[Math.min(119, m.results.length - 1)].checkedAt)} ${clock(m.results[Math.min(119, m.results.length - 1)].checkedAt)}`}
+              </span>
               {failedBars > 0 && <span className="text-down">● {failedBars} failed</span>}
             </div>
           </div>

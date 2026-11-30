@@ -9,7 +9,8 @@ import { Button, Card, CardHeader, Dot, Empty, ErrorNote, MethodBadge, PageHead,
 import { useIncidents, useMonitorActions, useMonitors, useProjectStats } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
 import { clock, cn, duration, intervalLabel, ms, num, pathOf, pct, RANGES, whenShort } from '@/lib/format'
-import { historyBars, incidentEnd, incidentSeconds } from '@/lib/stats'
+import { historyBars, incidentEnd, incidentSeconds, staleFor } from '@/lib/stats'
+import { StaleChecksBanner } from '@/components/StaleChecksBanner'
 
 type OvRange = '1h' | '24h' | '7d' | '30d'
 
@@ -127,6 +128,11 @@ export default function Overview() {
             </div>
           </div>
         )}
+
+        {(() => {
+          const stale = list.map((m) => staleFor(m, now)).filter((s): s is number => s != null)
+          return stale.length ? <StaleChecksBanner count={stale.length} staleSeconds={Math.min(...stale)} /> : null
+        })()}
 
         {error && <ErrorNote error={error} onRetry={refetch} />}
 

@@ -80,6 +80,7 @@ export function LineChart({
   xLabel,
   tooltip,
   ticks = 6,
+  connectGaps = true,
 }: {
   xs: number[] // x positions (timestamps), ascending
   series: Series[]
@@ -89,6 +90,8 @@ export function LineChart({
   xLabel: (x: number) => string
   tooltip?: (i: number) => ReactNode
   ticks?: number
+  /** Draw lines across empty buckets instead of breaking them (sparse data stays readable). */
+  connectGaps?: boolean
 }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
@@ -104,19 +107,24 @@ export function LineChart({
   const X = (x: number) => pl + ((x - x0) / (x1 - x0 || 1)) * iw
   const Y = (v: number) => pt + ih - (Math.min(v, yMax) / yMax) * ih
 
-  // Each series → list of continuous segments (nulls break the line)
+  // Each series → list of segments. With connectGaps, empty buckets are skipped so the line stays
+  // continuous; otherwise nulls break it.
   const segments = series.map((s) => {
     const segs: [number, number][][] = []
     let cur: [number, number][] = []
     s.values.forEach((v, i) => {
       if (v == null) {
-        if (cur.length) segs.push(cur)
-        cur = []
+        if (!connectGaps && cur.length) {
+          segs.push(cur)
+          cur = []
+        }
       } else cur.push([X(xs[i]), Y(v)])
     })
     if (cur.length) segs.push(cur)
     return segs
   })
+  // With few data points, mark each one so a lone check is clearly visible.
+  const pointCounts = series.map((s) => s.values.filter((v) => v != null).length)
   const line = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join("")
   const area = (pts: [number, number][]) => `${line(pts)}L${pts[pts.length - 1][0].toFixed(1)} ${pt + ih}L${pts[0][0].toFixed(1)} ${pt + ih}Z`
 
@@ -192,11 +200,17 @@ export function LineChart({
             segments[k].map((pts, j) => (
               <g key={`${s.key}-${j}`}>
                 {s.fill && pts.length > 1 && <path d={area(pts)} fill={`url(#fill-${s.key})`} />}
-                {pts.length > 1 ? (
+                {pts.length > 1 && (
                   <path d={line(pts)} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.5} strokeLinejoin="round" strokeDasharray={s.dash} />
-                ) : (
-                  <circle cx={pts[0][0]} cy={pts[0][1]} r={1.5} fill={s.color} />
                 )}
+                {(pts.length === 1 || pointCounts[k] <= 24) &&
+                  pts.map(([x, y], p) =>
+                    s.dash ? (
+                      <circle key={p} cx={x} cy={y} r={2} fill="var(--color-surface)" stroke={s.color} strokeWidth={1.2} />
+                    ) : (
+                      <circle key={p} cx={x} cy={y} r={pointCounts[k] <= 3 ? 4.5 : 3} fill={s.color} stroke="var(--color-surface)" strokeWidth={1.5} />
+                    ),
+                  )}
               </g>
             )),
           )}

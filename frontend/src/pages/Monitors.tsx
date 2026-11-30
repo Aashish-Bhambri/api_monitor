@@ -9,7 +9,7 @@ import { Button, Card, Dot, Empty, ErrorNote, MethodBadge, PageHead, Segmented, 
 import { useMonitorActions, useMonitors, useProjectStats } from '@/hooks/queries'
 import { useNow, useProject } from '@/hooks/useProject'
 import { ago, cn, intervalLabel, ms, pct } from '@/lib/format'
-import { historyBars } from '@/lib/stats'
+import { historyBars, staleFor } from '@/lib/stats'
 import { HTTP_METHODS, type HttpMethod, type Monitor, type MonitorStatus, type StatsSummary } from '@/lib/types'
 
 const STATUS_ORDER: Record<MonitorStatus, number> = { DOWN: 0, UP: 1, PENDING: 2, PAUSED: 3 }
@@ -210,7 +210,10 @@ export default function MonitorsPage() {
                           <Url url={m.url} className="truncate" />
                         </div>
                         <div className="mt-[3px] font-mono text-[11.5px] text-faint">
-                          every {intervalLabel(m.interval)} · last check {ago(m.results[0]?.checkedAt, now)}
+                          every {intervalLabel(m.interval)} · last check{' '}
+                          <span className={staleFor(m, now) ? 'text-warn' : undefined} title={staleFor(m, now) ? 'Overdue: the check scheduler may not be running' : undefined}>
+                            {ago(m.results[0]?.checkedAt, now)}
+                          </span>
                           {m.results[0] && (
                             <>
                               {' · '}

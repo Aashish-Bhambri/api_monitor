@@ -82,6 +82,9 @@ const series = (rs: Json[]) =>
     return { t: iso(t), count: inB.length, failed: s.failed, p50: s.p50, p95: s.p95 }
   })
 const incidentStats = { count: 1, open: 1, mttr: null, longest: null }
+const RANGE_MS: Record<string, number> = { '1h': 3600e3, '24h': 86400e3, '7d': 7 * 86400e3, '30d': 30 * 86400e3 }
+/** Like the real server: only results inside the requested range count. */
+const inRange = (rs: Json[], range: string | null) => rs.filter((r) => now() - new Date(r.checkedAt as string).getTime() <= (RANGE_MS[range ?? '24h'] ?? 86400e3))
 
 export async function mockApi(page: Page, state: MockState = seed()) {
   const withIncidentMonitor = (i: Json) => {
@@ -166,7 +169,7 @@ export async function mockApi(page: Page, state: MockState = seed()) {
     const stats = path.match(/^\/monitors\/([^/]+)\/stats$/)
     if (stats) {
       const m = state.monitors.find((x) => x.id === stats[1])!
-      const rs = m.results as Json[]
+      const rs = inRange(m.results as Json[], url.searchParams.get('range'))
       const codes = Object.entries(rs.reduce<Record<string, number>>((a, r) => ((a[String(r.statusCode)] = (a[String(r.statusCode)] ?? 0) + 1), a), {})).map(([code, count]) => ({ code: Number(code), count }))
       return json(200, { stats: { range: url.searchParams.get('range'), ...summary(rs), previous: summary([]), series: series(rs), statusCodes: codes, incidents: incidentStats } })
     }

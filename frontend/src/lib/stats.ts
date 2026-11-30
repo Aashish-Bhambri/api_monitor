@@ -67,3 +67,15 @@ export function incidentEnd(i: Incident, now = Date.now()) {
 export function incidentSeconds(i: Incident, now = Date.now()) {
   return i.duration ?? Math.round((incidentEnd(i, now) - new Date(i.startedAt).getTime()) / 1000)
 }
+
+/**
+ * A monitor is "stale" when it should be running but hasn't been checked for 3 intervals
+ * (at least 5 minutes) — usually because the queue worker isn't running.
+ */
+export function staleFor(m: { status: string; interval: number; createdAt: string; results: { checkedAt: string }[] }, now = Date.now()): number | null {
+  if (m.status === 'PAUSED') return null
+  const last = m.results[0] ? new Date(m.results[0].checkedAt).getTime() : new Date(m.createdAt).getTime()
+  const grace = Math.max(3 * m.interval * 1000, 5 * 60_000)
+  const age = now - last
+  return age > grace ? Math.round(age / 1000) : null
+}

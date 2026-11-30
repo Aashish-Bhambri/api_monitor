@@ -122,3 +122,26 @@ test('mobile: sidebar opens as a drawer @mobile', async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/incidents$/)
   await expect(nav).not.toBeInViewport()
 })
+
+test('warns when scheduled checks have stopped, and plots sparse data visibly', async ({ page }, testInfo) => {
+  const state = seed()
+  state.refreshCookie = true
+  // Reproduce a real case: 4 checks two days ago, 1 manual check today, no worker running.
+  const m = state.monitors[0] as { results: { checkedAt: string }[] }
+  const twoDaysAgo = Date.now() - 2 * 86400e3
+  m.results = [
+    { ...m.results[0], checkedAt: new Date(Date.now() - 5 * 60_000).toISOString() },
+    ...m.results.slice(1, 5).map((r, i) => ({ ...r, checkedAt: new Date(twoDaysAgo - i * 1000).toISOString() })),
+  ]
+  await mockApi(page, state)
+  await page.goto('/app/monitors/m1')
+  await expect(page.getByText('Scheduled checks have stopped')).toBeVisible()
+  await expect(page.getByText(/last 5 checks · since/)).toBeVisible()
+  await expect(page.getByText('0 failed of 1 checks')).toBeVisible()
+  await expect(page.getByText('Only 1 check in the last 24h')).toBeVisible()
+  await expect(page.locator('svg circle').first()).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('stale.png'), fullPage: false })
+
+  await page.goto('/app')
+  await expect(page.getByText('Scheduled checks have stopped')).toBeVisible()
+})
