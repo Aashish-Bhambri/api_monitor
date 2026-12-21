@@ -85,7 +85,7 @@ export default function AlertChannelsPage() {
                     <div className="grid size-9 place-items-center rounded-lg border border-line-strong bg-surface-2 text-fg-2"><Icon size={16} strokeWidth={1.7} /></div>
                     <div className="min-w-0">
                       <div className="truncate font-medium">{c.type === 'SLACK' ? 'Slack webhook' : c.destination}</div>
-                      <div className="mt-[3px] truncate font-mono text-[11.5px] text-muted">
+                      <div className="mt-[3px] truncate font-mono text-xs text-muted">
                         {c.type === 'SLACK' ? maskWebhook(c.destination) : `Email · added ${dateShort(c.createdAt)}`}
                         {!c.enabled && ' · disabled'}
                       </div>
@@ -105,7 +105,7 @@ export default function AlertChannelsPage() {
                 <div className="grid size-9 place-items-center rounded-lg border border-dashed border-line-strong text-faint"><Plus size={16} /></div>
                 <div>
                   <div className="font-medium text-muted">Add a channel</div>
-                  <div className="mt-[3px] font-mono text-[11.5px] text-muted">Email address or Slack incoming webhook</div>
+                  <div className="mt-[3px] font-mono text-xs text-muted">Email address or Slack incoming webhook</div>
                 </div>
               </button>
             </Card>
@@ -172,7 +172,7 @@ export default function AlertChannelsPage() {
                     <div className="rounded-[2px] bg-down" />
                     <div className="text-[12.5px]">
                       <b className="font-semibold">🔴 GET /v1/orders is DOWN</b>
-                      <div className="mt-1 font-mono text-[11.5px] text-muted">api.example.com · HTTP 503 · 14:41 UTC</div>
+                      <div className="mt-1 font-mono text-xs text-muted">api.example.com · HTTP 503 · 14:41 UTC</div>
                       <div className="mt-2 text-xs text-info">View incident →</div>
                     </div>
                   </div>

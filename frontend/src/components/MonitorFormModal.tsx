@@ -278,7 +278,7 @@ export function MonitorFormModal({
             <Label htmlFor="mon-timeout">Timeout</Label>
             <div className="relative">
               <Input id="mon-timeout" inputMode="numeric" value={timeout} onChange={(e) => setTimeoutMs(e.target.value.replace(/[^\d]/g, ''))} className="pr-10 font-mono" />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-[11.5px] text-faint">ms</span>
+              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-xs text-faint">ms</span>
             </div>
           </div>
         </div>
@@ -287,7 +287,7 @@ export function MonitorFormModal({
           <button type="button" onClick={() => setAdvanced((a) => !a)} className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-xs font-medium text-fg-2 hover:text-fg" aria-expanded={advanced}>
             {advanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             Advanced: expected status, headers{hasBody ? ', body' : ''}
-            {(expected || headers.length > 0 || (hasBody && body)) && !advanced && <span className="ml-auto font-mono text-[11px] text-muted">configured</span>}
+            {(expected || headers.length > 0 || (hasBody && body)) && !advanced && <span className="ml-auto font-mono text-xs text-muted">configured</span>}
           </button>
           {advanced && (
             <div className="flex flex-col gap-4 border-t border-line p-3">
@@ -351,7 +351,7 @@ export function MonitorFormModal({
                   {c.type === 'SLACK' ? <Hash size={15} className="text-muted" /> : <Mail size={15} className="text-muted" />}
                   <span className="truncate">{c.type === 'SLACK' ? 'Slack webhook' : c.destination}</span>
                   <Tag>{c.type === 'SLACK' ? 'Slack' : 'Email'}</Tag>
-                  <span className="ml-auto font-mono text-[11px] text-faint">{c.enabled ? 'on' : 'off'}</span>
+                  <span className="ml-auto font-mono text-xs text-faint">{c.enabled ? 'on' : 'off'}</span>
                 </div>
               ))}
             </div>

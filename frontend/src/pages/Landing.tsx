@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { BrandMark } from '@/components/Brand'
 import { UptimeBars } from '@/components/ui/charts'
-import { Dot, Pill } from '@/components/ui/ui'
+import { Pill } from '@/components/ui/ui'
 import { useAuth } from '@/hooks/useAuth'
 import type { BarKind } from '@/lib/stats'
 
@@ -42,11 +42,7 @@ export default function Landing() {
         </nav>
 
         <section className="pt-24 pb-14">
-          <span className="inline-flex items-center gap-2 rounded-full border border-line-strong py-1 pr-3 pl-2 font-mono text-[11.5px] text-muted">
-            <Dot tone="up" />
-            Checks running on 30s – 30m schedules
-          </span>
-          <h1 className="mt-[22px] max-w-[820px] text-[40px] leading-[1.02] font-semibold tracking-[-.035em] md:text-[64px] md:tracking-[-.045em]">
+          <h1 className="max-w-[820px] text-[40px] leading-[1.02] font-semibold tracking-[-.035em] md:text-[64px] md:tracking-[-.045em]">
             Your APIs, checked every 30 seconds. <span className="text-muted">Incidents handled before anyone files a ticket.</span>
           </h1>
           <p className="mt-5 max-w-[540px] text-[17px] leading-[1.55] text-fg-2">
@@ -70,19 +66,19 @@ export default function Landing() {
         </div>
 
         <section id="features" className="mt-[72px] grid border-t border-line md:grid-cols-3">
-          <Feature n="01 / SCHEDULE" title="Any method, any interval" body="GET through DELETE, from 30 seconds to 30 minutes. Pause and resume without losing history.">
+          <Feature title="Any method, any interval" body="GET through DELETE, from 30 seconds to 30 minutes. Pause and resume without losing history.">
             <UptimeBars bars={bars(48, [30])} height={28} className="w-full" />
           </Feature>
-          <Feature n="02 / DETECT" title="Incidents open and close themselves" body="The first failed check starts an incident; the first success resolves it and records the downtime.">
+          <Feature title="Incidents open and close themselves" body="The first failed check starts an incident; the first success resolves it and records the downtime.">
             <div className="w-full">
               <UptimeBars bars={bars(48, [27], [28, 29, 30, 31, 32, 33])} height={28} />
-              <div className="mt-2 flex justify-between font-mono text-[10.5px]">
+              <div className="mt-2 flex justify-between font-mono text-xs">
                 <span className="text-faint">14:41 opened</span>
                 <span className="text-up">14:47 resolved · 6m 12s</span>
               </div>
             </div>
           </Feature>
-          <Feature n="03 / NOTIFY" title="Alerts where your team already is" body="Route each project to Slack channels and email, with per-channel rules for down and recovery." last>
+          <Feature title="Alerts where your team already is" body="Route each project to Slack channels and email, with per-channel rules for down and recovery." last>
             <div className="flex gap-2">
               <Pill tone="info">#oncall-payments</Pill>
               <Pill tone="idle">ops@acme.dev</Pill>
@@ -90,21 +86,20 @@ export default function Landing() {
             </div>
           </Feature>
         </section>
-        <footer className="flex gap-4 border-t border-line py-8 font-mono text-[11px] text-faint">
+        <footer className="flex flex-col gap-2 border-t border-line py-8 font-mono text-xs text-faint sm:flex-row sm:gap-4">
           <span>© {new Date().getFullYear()} API Monitor</span>
-          <span className="ml-auto">Built with Express, Prisma &amp; BullMQ</span>
+          <span className="sm:ml-auto">Built with Express, Prisma &amp; BullMQ</span>
         </footer>
       </div>
     </div>
   )
 }
 
-function Feature({ n, title, body, children, last }: { n: string; title: string; body: string; children: React.ReactNode; last?: boolean }) {
+function Feature({ title, body, children, last }: { title: string; body: string; children: React.ReactNode; last?: boolean }) {
   return (
     <div className={`border-line pt-8 pb-9 md:pr-7 md:[&:not(:first-child)]:pl-7 ${last ? '' : 'border-b md:border-r md:border-b-0'}`}>
-      <span className="font-mono text-[11.5px] text-faint">{n}</span>
-      <h3 className="mt-3.5 text-base font-medium tracking-[-.01em]">{title}</h3>
-      <p className="mt-2 text-[13.5px] leading-[1.55] text-muted">{body}</p>
+      <h2 className="text-lg font-medium tracking-[-.01em]">{title}</h2>
+      <p className="mt-2 text-sm text-pretty leading-[1.55] text-muted">{body}</p>
       <div className="mt-[22px] flex h-16 items-end">{children}</div>
     </div>
   )

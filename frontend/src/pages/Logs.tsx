@@ -84,7 +84,7 @@ export default function LogsPage() {
       <Topbar
         crumbs={<><span>{project?.name}</span><Sep /><b>Logs</b></>}
         right={
-          <button onClick={() => setLive((v) => !v)} className={cn('flex cursor-pointer items-center gap-[7px] font-mono text-[11.5px]', live ? 'text-up' : 'text-muted')} title={live ? 'Pause live updates' : 'Resume live updates'}>
+          <button onClick={() => setLive((v) => !v)} className={cn('flex cursor-pointer items-center gap-[7px] font-mono text-xs', live ? 'text-up' : 'text-muted')} title={live ? 'Pause live updates' : 'Resume live updates'}>
             <Dot tone={live ? 'up' : 'idle'} />
             {live ? 'Live' : 'Paused'}
           </button>
@@ -126,7 +126,7 @@ export default function LogsPage() {
               <i key={i} className={cn('flex-1 rounded-[1px]', b.fail ? 'bg-down/80' : 'bg-line-strong')} style={{ height: `${b.h}%` }} title={`${b.total} checks, ${b.fail} failed`} />
             ))}
           </div>
-          <div className="grid grid-cols-[64px_44px_1fr_64px] gap-3.5 border-b border-line px-4 py-[9px] text-[11.5px] text-faint md:grid-cols-[150px_108px_62px_1fr_74px]">
+          <div className="grid grid-cols-[64px_44px_1fr_64px] gap-3.5 border-b border-line px-4 py-[9px] text-xs text-faint md:grid-cols-[150px_108px_62px_1fr_74px]">
             <span>Timestamp</span>
             <span className="hidden md:block">Result</span>
             <span>Status</span>
@@ -150,7 +150,7 @@ export default function LogsPage() {
                   <span className="md:hidden">{clock(l.createdAt, true)}</span>
                   <span className="hidden md:inline">{dateTime(l.createdAt)}</span>
                 </span>
-                <span className={cn('hidden text-[11px] font-medium md:block', outcomeColor[o])}>{o}</span>
+                <span className={cn('hidden text-xs font-medium md:block', outcomeColor[o])}>{o}</span>
                 <span className={r?.success ? 'text-fg-2' : 'text-down'}>{r?.statusCode ?? '—'}</span>
                 <span className="flex min-w-0 items-center gap-2.5 text-fg-2">
                   <MethodBadge method={l.monitor.method} small />
@@ -166,7 +166,7 @@ export default function LogsPage() {
           <div className="fixed inset-0 z-40 flex flex-col gap-4 overflow-y-auto bg-canvas p-[18px] lg:static lg:z-auto">
             <div className="flex items-center gap-2.5">
               <Pill tone={selected.o === 'SUCCESS' ? 'up' : 'down'}>{selected.o}</Pill>
-              <span className="truncate font-mono text-[11.5px] text-faint">{selected.l.id}</span>
+              <span className="truncate font-mono text-xs text-faint">{selected.l.id}</span>
               <button aria-label="Close details" onClick={() => set('id', null)} className="ml-auto cursor-pointer text-faint hover:text-fg">
                 <X size={16} />
               </button>
@@ -176,12 +176,12 @@ export default function LogsPage() {
                 <MethodBadge method={selected.l.monitor.method} />
                 <Url url={selected.l.monitor.url} className="truncate" />
               </div>
-              <div className="mt-1.5 font-mono text-[11.5px] text-muted">{new Date(selected.l.createdAt).toISOString().replace('T', ' ').replace('Z', ' UTC')}</div>
+              <div className="mt-1.5 font-mono text-xs text-muted">{new Date(selected.l.createdAt).toISOString().replace('T', ' ').replace('Z', ' UTC')}</div>
             </div>
             {selected.l.error && (
               <div>
                 <div className="mb-1.5 text-xs font-medium text-fg-2">Error</div>
-                <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-3.5 py-3 font-mono text-[11.5px] leading-[1.65] whitespace-pre-wrap text-down">{selected.l.error}</pre>
+                <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-3.5 py-3 font-mono text-xs leading-[1.65] whitespace-pre-wrap text-down">{selected.l.error}</pre>
               </div>
             )}
             <div>
@@ -225,7 +225,7 @@ export function Json({ value }: { value: unknown }) {
   const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   const parts = (text ?? 'null').split(/("(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b-?\d+(?:\.\d+)?\b|\btrue\b|\bfalse\b|\bnull\b)/g)
   return (
-    <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-3.5 py-3 font-mono text-[11.5px] leading-[1.65] text-fg-2">
+    <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-3.5 py-3 font-mono text-xs leading-[1.65] text-fg-2">
       {parts.map((p, i) => {
         if (i % 2 === 0) return p
         const isKey = /^"/.test(p) && /^\s*:/.test(parts[i + 1] ?? '')

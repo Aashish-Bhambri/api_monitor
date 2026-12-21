@@ -51,7 +51,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     <AuthLayout>
         <form onSubmit={submit} className="m-auto w-full max-w-[360px] py-10">
           <h1 className="text-2xl font-semibold tracking-[-.025em]">{isLogin ? 'Sign in' : 'Create your account'}</h1>
-          <p className="mt-1.5 text-muted">
+          <p className="mt-1.5 text-balance text-muted">
             {isLogin ? 'Welcome back. Your monitors kept running while you were away.' : 'Start monitoring your first endpoint in under a minute.'}
           </p>
           <div className="mt-[18px]">
@@ -125,7 +125,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           API Monitor
         </Link>
         {children}
-        <div className="flex gap-4 font-mono text-[11px] text-faint">
+        <div className="flex gap-4 font-mono text-xs text-faint">
           <span>© {new Date().getFullYear()} API Monitor</span>
           <Link to="/" className="ml-auto hover:text-muted">
             Home
@@ -134,19 +134,11 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative hidden flex-col justify-center overflow-hidden border-l border-line bg-surface px-16 lg:flex">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-50"
-          style={{
-            backgroundImage: 'linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px)',
-            backgroundSize: '32px 32px',
-            maskImage: 'radial-gradient(ellipse at 60% 40%, #000 10%, transparent 70%)',
-          }}
-        />
         <div className="relative rounded-xl border border-line-strong bg-canvas shadow-[0_40px_80px_rgba(0,0,0,.5)]" aria-label="Example monitors">
           <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-xs">
             <Dot tone="up" />
             Live checks
-            <span className="ml-auto font-mono text-[11px] text-faint">example</span>
+            <span className="ml-auto font-mono text-xs text-faint">example</span>
           </div>
           {DEMO.map(([tone, m, u, v, b]) => (
             <div key={u} className="grid grid-cols-[10px_1fr_130px_64px] items-center gap-3.5 border-b border-line px-4 py-[13px] last:border-b-0">

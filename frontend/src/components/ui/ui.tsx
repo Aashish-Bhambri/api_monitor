@@ -67,7 +67,7 @@ export function Label({ children, right, htmlFor }: { children: ReactNode; right
   )
 }
 export const Hint = ({ children, tone }: { children: ReactNode; tone?: 'down' }) => (
-  <div className={cn('mt-1.5 text-[11.5px]', tone === 'down' ? 'text-down' : 'text-faint')}>{children}</div>
+  <div className={cn('mt-1.5 text-xs', tone === 'down' ? 'text-down' : 'text-faint')}>{children}</div>
 )
 
 /* ---------- Status ---------- */
@@ -96,7 +96,7 @@ export function Pill({ tone, children, dot, className }: { tone: Tone; children:
   return (
     <span
       className={cn(
-        'inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-[11.5px] font-medium tracking-[.02em] whitespace-nowrap',
+        'inline-flex h-[22px] items-center gap-1.5 rounded-sm px-2 font-mono text-xs font-medium tracking-[.02em] whitespace-nowrap',
         pillTone[tone],
         className,
       )}
@@ -130,7 +130,7 @@ export function MethodBadge({ method, small }: { method: HttpMethod; small?: boo
     <span
       className={cn(
         'inline-block rounded-[4px] border border-line-strong text-center font-mono font-semibold tracking-[.04em]',
-        small ? 'min-w-[46px] px-1 py-px text-[10px]' : 'min-w-[50px] px-1.5 py-0.5 text-[10.5px]',
+        small ? 'min-w-[46px] px-1 py-px text-[11px]' : 'min-w-[50px] px-1.5 py-0.5 text-[11px]',
         methodColor[method],
       )}
     >
@@ -209,11 +209,11 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
 }
 
 export const Kbd = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('rounded-[4px] border border-line-strong px-[5px] font-mono text-[10.5px] whitespace-nowrap text-muted', className)}>{children}</span>
+  <span className={cn('rounded-[4px] border border-line-strong px-[5px] font-mono text-[11px] whitespace-nowrap text-muted', className)}>{children}</span>
 )
 
 export const Tag = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-[4px] border border-line px-1.5 py-px font-mono text-[11px] text-muted">{children}</span>
+  <span className="rounded-[4px] border border-line px-1.5 py-px font-mono text-xs text-muted">{children}</span>
 )
 
 /* ---------- Surfaces ---------- */
@@ -223,7 +223,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
 export function CardHeader({ title, sub, right, className }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; className?: string }) {
   return (
     <div className={cn('flex min-h-[52px] items-center gap-2.5 border-b border-line px-4 py-3', className)}>
-      <h3 className="text-[13px] font-medium">{title}</h3>
+      <h2 className="text-[13px] font-medium">{title}</h2>
       {sub && <span className="text-xs text-muted">{sub}</span>}
       {right && <div className="ml-auto flex items-center gap-2">{right}</div>}
     </div>
@@ -256,7 +256,7 @@ export function Stat({
         {unit && <small className="text-[13px] font-normal tracking-normal text-muted">{unit}</small>}
       </div>
       {sub && (
-        <div className={cn('mt-1 truncate font-mono text-[11.5px]', subTone === 'good' ? 'text-up' : subTone === 'bad' ? 'text-down' : 'text-muted')}>
+        <div className={cn('mt-1 truncate font-mono text-xs', subTone === 'good' ? 'text-up' : subTone === 'bad' ? 'text-down' : 'text-muted')}>
           {sub}
         </div>
       )}

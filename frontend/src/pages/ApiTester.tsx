@@ -177,7 +177,7 @@ export default function ApiTester() {
                     >
                       <MethodBadge method={h.method} small />
                       <span className="max-w-[260px] truncate font-mono text-xs">{h.url.replace(/^https?:\/\//, '')}</span>
-                      <span className={cn('ml-auto font-mono text-[11px]', h.status && h.status < 400 ? 'text-up' : 'text-down')}>{h.status ?? 'ERR'}</span>
+                      <span className={cn('ml-auto font-mono text-xs', h.status && h.status < 400 ? 'text-up' : 'text-down')}>{h.status ?? 'ERR'}</span>
                     </MenuItem>
                   ))
                 )
@@ -220,7 +220,7 @@ export default function ApiTester() {
               ).map(([k, l, n]) => (
                 <button key={k} onClick={() => setReqTab(k)} className={cn('cursor-pointer py-[11px] text-[12.5px]', reqTab === k ? 'text-fg shadow-[inset_0_-1.5px_0_var(--color-fg)]' : 'text-muted hover:text-fg-2')}>
                   {l}
-                  <b className="ml-[3px] font-mono text-[11px] font-normal text-faint">{n}</b>
+                  <b className="ml-[3px] font-mono text-xs font-normal text-faint">{n}</b>
                 </button>
               ))}
             </div>
@@ -238,7 +238,7 @@ export default function ApiTester() {
                     placeholder={'{\n  "key": "value"\n}'}
                     className="h-[220px] w-full resize-y rounded-[7px] border border-line bg-canvas p-3 font-mono text-xs leading-[1.7] text-fg-2 outline-none placeholder:text-faint focus:border-line-strong"
                   />
-                  <div className="mt-1.5 text-[11.5px] text-faint">Remember to add a Content-Type header for JSON bodies.</div>
+                  <div className="mt-1.5 text-xs text-faint">Remember to add a Content-Type header for JSON bodies.</div>
                 </div>
               ))}
           </Card>
@@ -275,7 +275,7 @@ export default function ApiTester() {
                       ).map(([k, l]) => (
                         <button key={k} onClick={() => setResTab(k)} className={cn('cursor-pointer py-[11px] text-[12.5px]', resTab === k ? 'text-fg shadow-[inset_0_-1.5px_0_var(--color-fg)]' : 'text-muted hover:text-fg-2')}>
                           {l}
-                          {k === 'headers' && <b className="ml-[3px] font-mono text-[11px] font-normal text-faint">{Object.keys(res.headers).length}</b>}
+                          {k === 'headers' && <b className="ml-[3px] font-mono text-xs font-normal text-faint">{Object.keys(res.headers).length}</b>}
                         </button>
                       ))}
                     </div>
@@ -302,7 +302,7 @@ export default function ApiTester() {
                           </tbody>
                         </table>
                       )}
-                      {res.truncated && <div className="px-4 py-2 text-[11.5px] text-faint">Body truncated to 100,000 characters.</div>}
+                      {res.truncated && <div className="px-4 py-2 text-xs text-faint">Body truncated to 100,000 characters.</div>}
                     </div>
                   </>
                 )}

@@ -25,7 +25,7 @@ export function StaleChecksBanner({ count, staleSeconds, interval }: { count: nu
         </div>
         <p className="mt-1 text-[12.5px] text-muted">
           The check scheduler (BullMQ worker) isn’t running. It can’t run on serverless hosts like Vercel. Start it on a long-running host with{' '}
-          <code className="rounded-[4px] bg-hover px-1 font-mono text-[11.5px] text-fg-2">npm run start:worker</code>. “Run check now” still works meanwhile.
+          <code className="rounded-[4px] bg-hover px-1 font-mono text-xs text-fg-2">npm run start:worker</code>. “Run check now” still works meanwhile.
         </p>
       </div>
       <button aria-label="Dismiss" onClick={() => setHidden(true)} className="cursor-pointer rounded-md p-1 text-faint hover:bg-hover hover:text-fg">

@@ -221,7 +221,7 @@ export function LineChart({
             return (
               <g key={t}>
                 <line x1={pl} x2={width - pr} y1={y} y2={y} stroke="var(--color-line)" strokeDasharray={t ? '2 4' : undefined} />
-                <text x={pl - 10} y={y + 3.5} textAnchor="end" fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+                <text x={pl - 10} y={y + 3.5} textAnchor="end" fill="var(--color-faint)" fontSize={11} fontFamily="var(--font-mono)">
                   {Math.round(v)}
                   {t === 4 ? unit : ''}
                 </text>
@@ -233,12 +233,12 @@ export function LineChart({
               {tickXs.map((t) => (
                 <g key={t}>
                   <line x1={X(t)} x2={X(t)} y1={pt + ih} y2={pt + ih + 4} stroke="var(--color-line-strong)" />
-                  <text x={X(t)} y={height - 6} textAnchor="middle" fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+                  <text x={X(t)} y={height - 6} textAnchor="middle" fill="var(--color-faint)" fontSize={11} fontFamily="var(--font-mono)">
                     {xLabel(t)}
                   </text>
                 </g>
               ))}
-              <text x={pl + iw} y={height - 6} textAnchor="end" fill="var(--color-faint)" fontSize={10.5} fontFamily="var(--font-mono)">
+              <text x={pl + iw} y={height - 6} textAnchor="end" fill="var(--color-faint)" fontSize={11} fontFamily="var(--font-mono)">
                 now
               </text>
             </>

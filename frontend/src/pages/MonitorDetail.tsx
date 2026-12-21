@@ -154,7 +154,7 @@ export default function MonitorDetailPage() {
               className={cn('cursor-pointer py-2.5 text-[13px]', tab === k ? 'text-fg shadow-[inset_0_-1.5px_0_var(--color-fg)]' : 'text-muted hover:text-fg-2')}
             >
               {label}
-              {!!n && <b className="ml-1 font-mono text-[11px] font-medium text-down">{n}</b>}
+              {!!n && <b className="ml-1 font-mono text-xs font-medium text-down">{n}</b>}
             </button>
           ))}
         </div>
@@ -283,7 +283,7 @@ function OverviewTab({ m, incidents, onOpenLogs }: { m: MonitorDetail; incidents
                   if (perCheck)
                     return (
                       <>
-                        <div className="font-mono text-[10.5px] text-muted">{pointTime(p.t)}</div>
+                        <div className="font-mono text-xs text-muted">{pointTime(p.t)}</div>
                         <div className={cn('mt-0.5 font-mono text-[13px]', p.failed ? 'text-down' : 'text-fg')}>
                           {ms(p.p50)}
                           {p.failed > 0 && ' · failed'}
@@ -292,12 +292,12 @@ function OverviewTab({ m, incidents, onOpenLogs }: { m: MonitorDetail; incidents
                     )
                   return (
                     <>
-                      <div className="font-mono text-[10.5px] text-muted">
+                      <div className="font-mono text-xs text-muted">
                         {pointTime(p.t)} · {p.count} check{p.count === 1 ? '' : 's'}
                         {p.failed > 0 && <span className="text-down"> · {p.failed} failed</span>}
                       </div>
                       <div className="mt-0.5 font-mono text-[13px]">p50 {ms(p.p50)}</div>
-                      <div className="font-mono text-[11px] text-muted">p95 {ms(p.p95)}</div>
+                      <div className="font-mono text-xs text-muted">p95 {ms(p.p95)}</div>
                     </>
                   )
                 }}
@@ -305,13 +305,13 @@ function OverviewTab({ m, incidents, onOpenLogs }: { m: MonitorDetail; incidents
             )}
           </div>
           {chart && chart.total > 0 && chart.total < 3 && (
-            <p className="px-4 pb-2 text-[11.5px] text-faint">
+            <p className="px-4 pb-2 text-xs text-faint">
               Only {chart.total} check{chart.total === 1 ? '' : 's'} in the last {range}. The line fills in as scheduled checks run.
             </p>
           )}
           <div className="px-4 pt-0.5 pb-4">
             <UptimeBars bars={allBars} height={14} />
-            <div className="mt-1.5 flex justify-between font-mono text-[10.5px] text-faint">
+            <div className="mt-1.5 flex justify-between font-mono text-xs text-faint">
               <span>
                 last {Math.min(120, m.results.length)} checks
                 {m.results.length > 0 && ` · since ${dateShort(m.results[Math.min(119, m.results.length - 1)].checkedAt)} ${clock(m.results[Math.min(119, m.results.length - 1)].checkedAt)}`}
@@ -449,7 +449,7 @@ function IncidentsTab({ incidents, now }: { incidents: Incident[]; now: number }
             <tr key={i.id}>
               <td>
                 <Pill tone={i.status === 'ONGOING' ? 'down' : 'up'}>{i.status}</Pill>
-                {i.status === 'ONGOING' && i.acknowledgedAt && <div className="mt-1 font-mono text-[10.5px] text-warn" title={i.acknowledgedBy ?? undefined}>ACKNOWLEDGED</div>}
+                {i.status === 'ONGOING' && i.acknowledgedAt && <div className="mt-1 font-mono text-xs text-warn" title={i.acknowledgedBy ?? undefined}>ACKNOWLEDGED</div>}
               </td>
               <td className="max-w-0 truncate text-fg-2">
                 <Link to={`/app/incidents?id=${i.id}`} className="hover:text-fg">
@@ -504,7 +504,7 @@ function LogsTab({ m }: { m: MonitorDetail }) {
             return (
               <tr key={l.id}>
                 <td className="font-mono text-muted">{dateTime(l.createdAt)}</td>
-                <td className={cn('font-mono text-[11px] font-medium', o === 'SUCCESS' ? 'text-up' : 'text-down')}>{o}</td>
+                <td className={cn('font-mono text-xs font-medium', o === 'SUCCESS' ? 'text-up' : 'text-down')}>{o}</td>
                 <td className={cn('font-mono', r?.success ? 'text-fg-2' : 'text-down')}>{r?.statusCode ?? '—'}</td>
                 <td className="max-w-0 truncate font-mono text-xs text-muted">{l.error ?? ''}</td>
                 <td className="tabular text-right font-mono text-fg-2">{ms(r?.responseTime)}</td>

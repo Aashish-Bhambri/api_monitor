@@ -96,7 +96,7 @@ export default function MonitorsPage() {
       )}
     >
       {dot}
-      {label} <b className="font-mono text-[11.5px] font-medium text-muted">{n}</b>
+      {label} <b className="font-mono text-xs font-medium text-muted">{n}</b>
     </button>
   )
 
@@ -209,7 +209,7 @@ export default function MonitorsPage() {
                           <MethodBadge method={m.method} />
                           <Url url={m.url} className="truncate" />
                         </div>
-                        <div className="mt-[3px] font-mono text-[11.5px] text-faint">
+                        <div className="mt-[3px] font-mono text-xs text-faint">
                           every {intervalLabel(m.interval)} · last check{' '}
                           <span className={staleFor(m, now) ? 'text-warn' : undefined} title={staleFor(m, now) ? 'Overdue: the check scheduler may not be running' : undefined}>
                             {ago(m.results[0]?.checkedAt, now)}
@@ -287,7 +287,7 @@ export default function MonitorsPage() {
             )}
           </Card>
         )}
-        <div className="flex gap-[18px] font-mono text-[11.5px] text-faint">
+        <div className="flex gap-[18px] font-mono text-xs text-faint">
           <span>
             {rows.length} monitor{rows.length === 1 ? '' : 's'} · {totalChecks.toLocaleString()} checks in range
           </span>

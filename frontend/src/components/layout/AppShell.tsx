@@ -50,7 +50,7 @@ function NavItem({ to, icon: Icon, label, count, alert, end }: { to: string; ico
       <Icon size={16} strokeWidth={1.7} />
       {label}
       {count != null && count > 0 && (
-        <span className={cn('ml-auto font-mono text-[11px]', alert ? 'rounded-[4px] bg-down/12 px-1.5 text-down' : 'text-muted')}>{count}</span>
+        <span className={cn('ml-auto font-mono text-xs', alert ? 'rounded-[4px] bg-down/12 px-1.5 text-down' : 'text-muted')}>{count}</span>
       )}
     </NavLink>
   )
@@ -95,12 +95,12 @@ function Sidebar() {
         align="left"
         trigger={(toggle) => (
           <button onClick={toggle} className="mb-3.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-surface p-2 text-left hover:border-line-strong">
-            <div className="grid size-6 flex-none place-items-center rounded-[6px] bg-[#1E2A24] font-mono text-[11px] font-semibold text-up">
+            <div className="grid size-6 flex-none place-items-center rounded-[6px] bg-[#1E2A24] font-mono text-xs font-semibold text-up">
               {project ? initials(project.name) : '—'}
             </div>
             <div className="min-w-0">
               <div className="truncate text-[13px] font-medium">{project?.name ?? 'No project'}</div>
-              <div className="text-[11px] text-muted">
+              <div className="text-xs text-muted">
                 {projects.length} project{projects.length === 1 ? '' : 's'}
               </div>
             </div>
@@ -143,7 +143,7 @@ function Sidebar() {
         <NavItem to="/app/logs" icon={AlignLeft} label="Logs" />
         <NavItem to="/app/tester" icon={FlaskConical} label="API tester" />
       </nav>
-      <div className="px-2 pt-2.5 pb-1.5 text-[11px] tracking-[.02em] text-faint">Project</div>
+      <div className="px-2 pt-2.5 pb-1.5 text-xs tracking-[.02em] text-faint">Project</div>
       <nav className="flex flex-col gap-0.5">
         <NavItem to="/app/alerts" icon={Bell} label="Alert channels" count={channels?.length} />
         <NavItem to="/app/settings" icon={Settings} label="Project settings" />
@@ -151,12 +151,12 @@ function Sidebar() {
 
       <div className="mt-auto flex items-center gap-2.5 border-t border-line pt-3 pl-1.5">
         <Link to="/app/account" title="Account settings" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md hover:text-fg">
-          <div className="grid size-[26px] flex-none place-items-center rounded-full bg-gradient-to-br from-[#3B4250] to-[#22262D] text-[11px] font-semibold text-fg-2">
+          <div className="grid size-[26px] flex-none place-items-center rounded-full bg-gradient-to-br from-[#3B4250] to-[#22262D] text-xs font-semibold text-fg-2">
             {initials(email ?? '')}
           </div>
           <div className="min-w-0">
             <div className="truncate text-[12.5px]">{email}</div>
-            <div className="flex items-center gap-1 text-[11px] text-faint"><UserRound size={10} />Account</div>
+            <div className="flex items-center gap-1 text-xs text-faint"><UserRound size={10} />Account</div>
           </div>
         </Link>
         <button
@@ -323,9 +323,6 @@ function FirstProject() {
   return (
     <div className="grid flex-1 place-items-center p-10">
       <div className="max-w-md text-center">
-        <div className="mx-auto mb-4 grid size-10 place-items-center rounded-lg border border-line-strong bg-surface-2">
-          <Activity size={18} className="text-muted" />
-        </div>
         <h1 className="text-xl font-semibold tracking-[-.02em]">Create your first project</h1>
         <p className="mt-2 text-muted">Projects group monitors and decide where alerts go — e.g. “Payments Platform” or “Marketing site”.</p>
         <button onClick={() => setOpen(true)} className="mt-5 h-9 cursor-pointer rounded-md bg-fg px-4 font-medium text-canvas">

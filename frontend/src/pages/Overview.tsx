@@ -97,7 +97,7 @@ export default function Overview() {
               <div className="truncate font-medium">
                 {banner.monitor.method} {pathOf(banner.monitor.url)} is down <span className="font-normal text-muted">— {banner.cause ?? 'check failing'}</span>
               </div>
-              <div className="mt-0.5 font-mono text-[11.5px] text-muted">
+              <div className="mt-0.5 font-mono text-xs text-muted">
                 Ongoing for {duration((now - new Date(banner.startedAt).getTime()) / 1000)} · started {clock(banner.startedAt, true)}
                 {ongoing.length > 1 && ` · ${ongoing.length - 1} more open incident${ongoing.length > 2 ? 's' : ''}`}
                 {banner.acknowledgedAt && <span className="text-warn"> · acknowledged{banner.acknowledgedBy ? ` by ${banner.acknowledgedBy}` : ''}</span>}
@@ -153,7 +153,7 @@ export default function Overview() {
               title="Response time"
               sub="all monitors"
               right={
-                <div className="flex gap-3.5 text-[11.5px] text-muted">
+                <div className="flex gap-3.5 text-xs text-muted">
                   <span className="flex items-center gap-1.5"><i className="h-0.5 w-2.5 bg-fg" />p50</span>
                   <span className="flex items-center gap-1.5"><i className="h-0.5 w-2.5 bg-faint" />p95</span>
                   <span className="flex items-center gap-1.5"><i className="size-2 rounded-[2px] bg-down/50" />incident</span>
@@ -178,12 +178,12 @@ export default function Overview() {
                     const b = data.buckets[i]
                     return (
                       <>
-                        <div className="font-mono text-[10.5px] text-muted">
+                        <div className="font-mono text-xs text-muted">
                           {range === '7d' || range === '30d' ? `${dateShort(new Date(b.t).toISOString())} ` : ''}
                           {clock(new Date(b.t).toISOString())} · {b.count} check{b.count === 1 ? '' : 's'}
                         </div>
                         <div className="mt-0.5 font-mono text-[13px]">p50 {ms(b.p50)}</div>
-                        <div className="font-mono text-[11px] text-muted">p95 {ms(b.p95)}</div>
+                        <div className="font-mono text-xs text-muted">p95 {ms(b.p95)}</div>
                       </>
                     )
                   }}
@@ -206,10 +206,10 @@ export default function Overview() {
                     <div className="min-w-0 text-[12.5px]">
                       {e.title}
                       <div className="truncate">
-                        <Url url={e.url} className="text-[11.5px]" />
+                        <Url url={e.url} className="text-xs" />
                       </div>
                     </div>
-                    <span className="font-mono text-[11px] whitespace-nowrap text-faint">{whenShort(e.t)}</span>
+                    <span className="font-mono text-xs whitespace-nowrap text-faint">{whenShort(e.t)}</span>
                   </li>
                 ))}
               </ul>

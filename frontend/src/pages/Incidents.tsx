@@ -79,7 +79,7 @@ export default function IncidentsPage() {
 }
 
 const Group = ({ label }: { label: string }) => (
-  <div className="border-b border-line bg-canvas px-4 py-[9px] text-[11px] tracking-[.03em] text-faint">{label}</div>
+  <div className="border-b border-line bg-canvas px-4 py-[9px] text-xs tracking-[.03em] text-faint">{label}</div>
 )
 
 function Item({ i, sel, now, onSelect }: { i: IncidentWithMonitor; sel: boolean; now: number; onSelect: () => void }) {
@@ -98,7 +98,7 @@ function Item({ i, sel, now, onSelect }: { i: IncidentWithMonitor; sel: boolean;
           {i.monitor.method} {pathOf(i.monitor.url)}
         </div>
         <div className="mt-[3px] truncate text-xs text-muted">{i.cause ?? 'Check failed'}</div>
-        <div className="mt-1.5 flex gap-2.5 font-mono text-[11px] text-faint">
+        <div className="mt-1.5 flex gap-2.5 font-mono text-xs text-faint">
           <span>
             {dayLabel(i.startedAt)} {clock(i.startedAt)}
             {i.resolvedAt && ` → ${clock(i.resolvedAt)}`}
@@ -144,7 +144,7 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <Pill tone={live ? 'down' : 'up'}>{i.status}</Pill>
-            <span className="font-mono text-[11.5px] text-faint">INC-{i.id.slice(-6).toUpperCase()}</span>
+            <span className="font-mono text-xs text-faint">INC-{i.id.slice(-6).toUpperCase()}</span>
           </div>
           <div className="mt-2 flex items-center gap-2.5 truncate text-[17px] font-semibold tracking-[-.01em]">
             <MethodBadge method={i.monitor.method} />
@@ -177,7 +177,7 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
           ['Last status', last ? String(last.statusCode ?? 'NO RESPONSE') : '—', last && !last.success ? 'text-down' : ''],
         ].map(([k, v, c]) => (
           <div key={k} className="border-line px-4 py-3.5 not-last:border-b odd:border-r sm:border-r sm:not-last:border-b-0 sm:last:border-r-0 [&:nth-child(3)]:border-b-0">
-            <div className="text-[11.5px] text-muted">{k}</div>
+            <div className="text-xs text-muted">{k}</div>
             <div className={cn('mt-1 font-mono text-sm', c)}>{v}</div>
           </div>
         ))}
@@ -186,7 +186,7 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
         <div className="mb-3.5 text-xs font-medium text-fg-2">Timeline</div>
         {timeline.map((e, k) => (
           <div key={k} className="relative grid grid-cols-[72px_18px_1fr] gap-2.5 pb-5 last:pb-0">
-            <div className="pt-px text-right font-mono text-[11.5px] text-faint">{clock(e.t, true)}</div>
+            <div className="pt-px text-right font-mono text-xs text-faint">{clock(e.t, true)}</div>
             <div className="relative flex justify-center">
               {k < timeline.length - 1 && <span className="absolute top-3.5 -bottom-[22px] w-px bg-line-strong" />}
               <span className="mt-1 size-[9px] rounded-full border-2 border-canvas outline outline-line-strong" style={{ background: e.color }} />
@@ -195,7 +195,7 @@ function Detail({ i, now }: { i: IncidentWithMonitor; now: number }) {
               {e.title}
               {e.sub && <div className="mt-0.5 text-xs text-muted">{e.sub}</div>}
               {e.pre && (
-                <pre className="mt-2 rounded-[7px] border border-line bg-canvas px-3 py-2.5 font-mono text-[11.5px] leading-[1.6] whitespace-pre-wrap text-fg-2">{e.pre}</pre>
+                <pre className="mt-2 rounded-[7px] border border-line bg-canvas px-3 py-2.5 font-mono text-xs leading-[1.6] whitespace-pre-wrap text-fg-2">{e.pre}</pre>
               )}
             </div>
           </div>
